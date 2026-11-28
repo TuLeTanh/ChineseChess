@@ -388,8 +388,8 @@ def run_suite(baseline: bool = False) -> dict:
             if base_node:
                 ctx, page = make_page(1180, 780)
                 page.goto(f"{base_node}/?test#/play/cotuong/local", wait_until="domcontentloaded")
-                page.wait_for_selector('[data-testid="panel-analysis-btn"]', timeout=8000)
-                page.locator('[data-testid="panel-analysis-btn"]').click()
+                page.wait_for_selector('[data-testid="panel-analyze-btn"]', timeout=8000)
+                page.locator('[data-testid="panel-analyze-btn"]').click()
                 page.wait_for_selector('[data-testid="an-deeper-btn"]', timeout=5000)
                 page.locator('[data-testid="an-deeper-btn"]').click()
                 page.wait_for_selector('[data-testid="an-deeper-view"]', timeout=3000)

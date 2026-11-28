@@ -37,6 +37,13 @@ export function applyUiThemeVars(theme) {
   root.setProperty('--btn-hover', u.btnHover);
   root.setProperty('--fx-accent', u.fxAccent || u.accentGold);
   root.setProperty('--fx-accent-2', u.fxAccent2 || '#E07A3F');
+  root.setProperty('--an-genius', u.anGenius || '#2DD4BF');
+  root.setProperty('--an-best', u.anBest || '#4ADE80');
+  root.setProperty('--an-good', u.anGood || '#86EFAC');
+  root.setProperty('--an-mistake', u.anMistake || '#FB923C');
+  root.setProperty('--an-blunder', u.anBlunder || '#F87171');
+  root.setProperty('--an-red-bar', u.anRedBar || '#E05A4F');
+  root.setProperty('--an-black-bar', u.anBlackBar || '#CBD5E1');
 }
 
 async function init() {

@@ -74,6 +74,7 @@ export function openSettingsModal(ctx, initialTab = 'account', returnFocusEl = n
       { id: 'appearance', label: 'Giao diện' },
       { id: 'audio', label: 'Âm thanh' },
       { id: 'game', label: 'Trò chơi' },
+      { id: 'analysis', label: 'Phân tích' },
       { id: 'online', label: 'Online' },
       { id: 'data', label: 'Dữ liệu' },
       { id: 'about', label: 'Giới thiệu' },
@@ -173,6 +174,32 @@ export function openSettingsModal(ctx, initialTab = 'account', returnFocusEl = n
         <label class="set-toggle">
           <input type="checkbox" id="set-jq-resign" ${s.jieqi.confirmResign ? 'checked' : ''}>
           <span>Xác nhận khi đầu hàng</span>
+        </label>
+      `;
+    } else if (activeTab === 'analysis') {
+      const anPreset = s.analysis?.preset || 'chuan';
+      const anArrows = s.analysis?.arrows !== false;
+      const presetBtns = [
+        { id: 'nhanh', label: 'Nhanh' },
+        { id: 'chuan', label: 'Chuẩn' },
+        { id: 'sau', label: 'Sâu' },
+      ];
+      bodyHtml = `
+        <div class="set-field">
+          <label>Mức phân tích mặc định</label>
+          <div class="set-seg-3 an-preset-row">
+            ${presetBtns
+              .map((p) => {
+                const sel = anPreset === p.id;
+                return `<button type="button" class="mini-seg-btn an-preset-btn${sel ? ' is-selected' : ''}" data-set-an-preset="${p.id}" aria-pressed="${sel}">${sel ? '✓ ' : ''}${p.label}</button>`;
+              })
+              .join('')}
+          </div>
+          <div class="set-hint">Nhanh (~150 ms/nước) · Chuẩn (~600 ms/nước) · Sâu (~2000 ms/nước).</div>
+        </div>
+        <label class="set-toggle">
+          <input type="checkbox" id="set-an-arrows" data-testid="set-an-arrows" ${anArrows ? 'checked' : ''}>
+          <span>Hiện mũi tên nước tốt nhất trên bàn cờ</span>
         </label>
       `;
     } else if (activeTab === 'online') {
@@ -365,6 +392,25 @@ export function openSettingsModal(ctx, initialTab = 'account', returnFocusEl = n
           st.jieqi.confirmResign = ev.target.checked;
         });
       });
+    } else if (activeTab === 'analysis') {
+      modalRoot.querySelectorAll('[data-set-an-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ctx.settingsStore.update((st) => {
+            if (!st.analysis) st.analysis = { preset: 'chuan', arrows: true };
+            st.analysis.preset = btn.dataset.setAnPreset;
+          });
+          render();
+        });
+      });
+      const arrToggle = modalRoot.querySelector('#set-an-arrows');
+      if (arrToggle) {
+        arrToggle.addEventListener('change', (ev) => {
+          ctx.settingsStore.update((st) => {
+            if (!st.analysis) st.analysis = { preset: 'chuan', arrows: true };
+            st.analysis.arrows = ev.target.checked;
+          });
+        });
+      }
     } else if (activeTab === 'online') {
       const urlIn = modalRoot.querySelector('#set-srv-url');
       const urlMsg = modalRoot.querySelector('#set-url-msg');

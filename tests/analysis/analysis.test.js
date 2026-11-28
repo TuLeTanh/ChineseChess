@@ -36,7 +36,7 @@ test('1. winPercent: logistic symmetry, WDL preference, mate bounds, perspective
   assert.deepEqual(normalizeToRed({ cp: 120 }, 'black'), { cp: -120 });
   assert.deepEqual(normalizeToRed({ mate: 2 }, 'black'), { mate: -2 });
   assert.equal(formatEvalScore({ cp: 150 }), '+1.5');
-  assert.equal(formatEvalScore({ mate: -3 }), '-M3');
+  assert.equal(formatEvalScore({ mate: -3 }), 'Bí 3');
 });
 
 test('2. classifyMove: best, good, inaccuracy, mistake, blunder, missed_mate, only_move, opening grace', () => {
@@ -298,13 +298,13 @@ test('8. Item 3: best-move card lines match the arrow position and include playe
 });
 
 test('9. Item 6b/e/g/h: terminal checkmate mate:0, custom FEN, ply range, and full cache key isolation', async () => {
-  // 6b: terminal checkmate (mate: 0) when Black is mated -> Red wins (100%, +#)
+  // 6b: terminal checkmate (mate: 0) when Black is mated -> Red wins (100%, Bí)
   const redWins = normalizeToRed({ mate: 0 }, 'black');
   assert.equal(winPercent(redWins), 100);
-  assert.equal(formatEvalScore(redWins), '+#');
+  assert.equal(formatEvalScore(redWins), 'Bí');
   const blackWins = normalizeToRed({ mate: 0 }, 'red');
   assert.equal(winPercent(blackWins), 0);
-  assert.equal(formatEvalScore(blackWins), '-#');
+  assert.equal(formatEvalScore(blackWins), 'Bí');
 
   // 6g: custom non-START_FEN endgame analysis (Double Chariot mate-in-1)
   const customFen = '4k4/R8/1R7/9/9/9/9/9/9/3K5 w - - 0 1';

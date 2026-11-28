@@ -105,6 +105,13 @@ export const THEME_GO_LIM = {
     fxAccent2: '#E07A3F',
     fxDim: 'rgba(18, 11, 6, 0.58)',
     fxDrawAccent: '#C9D8DE',
+    anGenius: '#2DD4BF',
+    anBest: '#4ADE80',
+    anGood: '#86EFAC',
+    anMistake: '#FB923C',
+    anBlunder: '#F87171',
+    anRedBar: '#E05A4F',
+    anBlackBar: '#CBD5E1',
   },
 };
 
@@ -203,6 +210,13 @@ export const THEME_NGOC_BICH = {
     fxAccent2: '#D9A441',
     fxDim: 'rgba(7, 16, 14, 0.62)',
     fxDrawAccent: '#99F6E4',
+    anGenius: '#2DD4BF',
+    anBest: '#4ADE80',
+    anGood: '#86EFAC',
+    anMistake: '#FB923C',
+    anBlunder: '#F87171',
+    anRedBar: '#E05A4F',
+    anBlackBar: '#CBD5E1',
   },
 };
 

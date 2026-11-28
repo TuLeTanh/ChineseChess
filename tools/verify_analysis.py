@@ -203,12 +203,12 @@ def main() -> int:
                 return true;
             }""")
 
-            # Click mistake item (ply 9 blunder) -> board must show ply 8 (BEFORE h0h7) with blue + red offset/dashed arrows
-            page.locator('.an-mistake-item').first.click()
+            # Click mistake dot on graph (ply 9 blunder) -> board must show ply 8 (BEFORE h0h7) with blue + red offset/dashed arrows
+            page.locator('circle[data-mistake-ply]').first.click()
             page.wait_for_timeout(250)
             view_after_click = page.evaluate("window.__view")
             arrows_after_click = page.evaluate("window.__analysisArrows || []")
-            quality_txt = page.locator('[data-testid="an-quality-card"]').text_content() or ""
+            quality_txt = page.locator('[data-testid="an-quality"]').text_content() or ""
             arrow_cnt = page.locator("g.analysis-arrow").count()
             eval_vis = page.locator('[data-testid="eval-bar"]').is_visible()
 
@@ -304,21 +304,23 @@ def main() -> int:
             page.on("request", lambda req: stop_hits.append(req.url) if "/api/engine/stop" in req.url else None)
 
             # 6d: Second tab gets 409 -> friendly message + Retry button
-            page.locator('[data-an="run"]').click()
+            page.locator('[data-an="more"]').click()
+            page.locator('[data-an-act="settings"]').click()
             page.wait_for_selector('[data-preset="standard"]', timeout=4000)
             page.locator('[data-preset="standard"]').click()
             page.locator('.modal-an-start').click()
             page.wait_for_selector('[data-an="stop"]', state="visible", timeout=5000)
             page2 = ctx.new_page()
             page2.goto(f"{BASE}/?test#/play/cotuong/review?id=an-test-xq&analyze=1&auto=1&preset=fast", wait_until="domcontentloaded")
-            page2.wait_for_selector('[data-an="run"]', timeout=5000)
-            # If page2 loaded cached result instead of auto-starting, click run->start to hit 409
+            page2.wait_for_selector('[data-an="more"]', timeout=5000)
+            # If page2 loaded cached result instead of auto-starting, open settings->start to hit 409
             if page2.locator('[data-an="retry"]').count() == 0:
-                page2.locator('[data-an="run"]').click()
+                page2.locator('[data-an="more"]').click()
+                page2.locator('[data-an-act="settings"]').click()
                 page2.wait_for_selector('.modal-an-start', timeout=4000)
                 page2.locator('.modal-an-start').click()
             page2.wait_for_selector('[data-an="retry"]', timeout=6000)
-            busy_txt = page2.locator(".an-notice").text_content() or ""
+            busy_txt = page2.locator('[data-testid="an-error-card"]').text_content() or ""
             page2.close()
 
             # 6c: Navigate away mid-analysis -> sends /api/engine/stop and leaks stay 0
@@ -361,7 +363,7 @@ def main() -> int:
 
             results["I_robustness"] = {
                 "status": "PASS" if (
-                    "bận" in busy_txt.lower() and sent_stop_on_leave and long_warn_vis and "ước tính" in est_txt.lower() and mate_ok
+                    "bận" in busy_txt.lower() and sent_stop_on_leave and long_warn_vis and "thế cờ" in est_txt.lower() and mate_ok
                 ) else "FAIL",
                 "busy_409": "bận" in busy_txt.lower(),
                 "stop_on_leave": sent_stop_on_leave,
@@ -401,7 +403,7 @@ def main() -> int:
                 mctx = create_device_context(browser, DEVICE_BY_NAME[dev_name])
                 mp = mctx.new_page()
                 merrs = attach_error_listener(mp)
-                mp.goto(f"{BASE}/?test#/", wait_until="domcontentloaded")
+                mp.goto(f"{BASE}/?test#/library", wait_until="domcontentloaded")
                 mp.wait_for_function("() => Boolean(window.__gameStore)", timeout=8000)
                 mp.evaluate(_seed_record_js("an-mob-xq", "xiangqi"))
                 mp.goto(f"{BASE}/?test#/play/cotuong/review?id=an-mob-xq&analyze=1&auto=1&preset=fast", wait_until="domcontentloaded")

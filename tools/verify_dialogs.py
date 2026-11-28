@@ -234,7 +234,7 @@ def run_crawler(out_dir: Path, baseline: bool = False, use_webkit: bool = False)
                         page.locator('[data-act="settings"]').click()
                         page.wait_for_selector(".settings-modal", timeout=3000)
                         _rec("settings_account", size_name, theme, _audit_open_dialog(page, "settings_account", spec.width, spec.height, check_keyboard_sel="#set-nickname"))
-                        for tab_id in ("appearance", "game", "audio"):
+                        for tab_id in ("appearance", "game", "analysis", "audio"):
                             tbtn = page.locator(f'.settings-tab[data-tab="{tab_id}"]')
                             if tbtn.count() > 0:
                                 tbtn.click()

@@ -869,8 +869,12 @@ class BridgeHandler(http.server.SimpleHTTPRequestHandler):
             ENGINE.unsubscribe_stream(search_id, q)
 
 
+class _BridgeServer(http.server.ThreadingHTTPServer):
+    request_queue_size = 128
+
+
 def create_server(port: int = 8000):
-    return http.server.ThreadingHTTPServer(("127.0.0.1", port), BridgeHandler)
+    return _BridgeServer(("127.0.0.1", port), BridgeHandler)
 
 
 def main():

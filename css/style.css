@@ -5554,6 +5554,19 @@ body.mode-effects .board-stage {
 }
 
 /* Analysis Panel root & scroll body */
+.analysis-panel [hidden],
+.an-deeper-view[hidden],
+.an-empty-card[hidden],
+.an-error-card[hidden],
+.an-progress-wrap[hidden],
+.an-deeper-loading[hidden],
+.an-deeper-card[hidden],
+.an-deeper-error[hidden],
+.an-scroll-body[hidden],
+.an-sticky-header[hidden] {
+  display: none !important;
+}
+
 .analysis-panel {
   display: flex;
   flex-direction: column;

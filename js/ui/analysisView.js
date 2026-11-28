@@ -1105,7 +1105,7 @@ export class AnalysisPanel {
     for (const p of this.result.positions) {
       const x = (p.ply / total) * W;
       const wp = winPercent(p.scoreRed, p.wdlRed);
-      const y = H - (wp / 100) * H;
+      const y = 4 + (1 - wp / 100) * (H - 8);
       pts.push({ ply: p.ply, x, y, wp });
     }
     pts.sort((a, b) => a.ply - b.ply);

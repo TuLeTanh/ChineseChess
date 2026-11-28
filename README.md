@@ -42,11 +42,11 @@ Game Cờ Tướng chạy ngay trên trình duyệt: bàn cờ và quân cờ v�
 
 **Bảng điều khiển gọn & Phân tích ván cờ (`Pikafish` / `Nội bộ JS`)**
 - **Bảng bên phải gọn (320 px, không cuộn toàn bảng)**: chỉ giữ tiêu đề (`Phân tích` + menu `⋯`), 2 thẻ người chơi gọn, danh sách nước đi (vùng cuộn duy nhất), dòng trạng thái 1 dòng, và hàng nút theo đúng chế độ chơi (`Đấu máy`, `Hai người` có **Đi lại / Hòa / Đầu hàng**, `Online`, `Xem lại`).
-- **Phân tích toàn bảng (Full-Swap)** ([`docs/ANALYSIS.md`](docs/ANALYSIS.md)): bấm **Phân tích** để hoán đổi toàn bộ bảng phải (hoặc mở toàn màn hình trên điện thoại) với nhận định 5 mức tiếng Việt, phân loại nước đi, **Phương án tiếp theo 6 nước** (bấm xem trước bàn cờ không phá hủy lịch sử, nút **Sâu hơn** 8 nước), biểu đồ đánh giá, độ chính xác từng bên, và thanh đánh giá `24 px`. Hỗ trợ phân tích trực tiếp cho ván **Hai người** Cờ Tướng và sau ván cho mọi chế độ Cờ Tướng (giữ nguyên quy tắc công bằng cho Đấu máy & Online).
+- **Phân tích ván cờ v2 (gọn không cuộn, Biểu đồ Ngũ giác & Tính sâu hơn)** ([`docs/ANALYSIS.md`](docs/ANALYSIS.md), [`docs/ANALYSIS_PANEL_V2.md`](docs/ANALYSIS_PANEL_V2.md)): bấm **Phân tích** để xem nhận định 5 mức tiếng Việt, thanh xác suất 2 màu, phân loại nước đi (gồm nhóm **`!! Thiên tài`** cho nước thí quân xuất sắc), biểu đồ đánh giá mảnh (phím `[` / `]` nhảy nhanh sai lầm), **Biểu đồ Ngũ giác** so sánh tỉ lệ 5 nhóm nước giữa Đỏ & Đen, và màn hình con **Tính sâu hơn** (chọn 1–5 nước, quỹ đạo thắng, phát lại bàn cờ không phá hủy lịch sử). Hỗ trợ phân tích trực tiếp cho ván **Hai người** Cờ Tướng và sau ván cho mọi chế độ Cờ Tướng.
 
-| | | |
-|---|---|---|
-| ![Bảng gọn](docs/screenshots/panel_compact.png) | ![Phân tích máy tính](docs/screenshots/analysis_panel_desktop.png) | ![Phân tích điện thoại](docs/screenshots/analysis_panel_mobile.png) |
+| | | | |
+|---|---|---|---|
+| ![Phân tích v2 máy tính](docs/screenshots/analysis_v2_desktop.png) | ![Tính sâu hơn 5 nước](docs/screenshots/analysis_v2_deeper.png) | ![Phân tích v2 điện thoại](docs/screenshots/analysis_v2_mobile.png) | ![Cài đặt phân tích](docs/screenshots/analysis_v2_dialog.png) |
 
 **Cách ghi nước đi (truyền thống tiếng Việt)**
 - Mặc định hiển thị nước đi theo **ký hiệu cờ tướng truyền thống tiếng Việt** (ví dụ `Pháo 2 bình 5` / `Pháo 2=5`, `Mã 8 tiến 7` / `Mã 8+7`), đếm cột 1–9 từ bên phải người đi; có hộp thoại minh họa **Cách đọc nước đi** với bàn cờ ví dụ tương tác.

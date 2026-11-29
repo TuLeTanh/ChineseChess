@@ -47,3 +47,16 @@ Base branch: `origin/feat/traditional-notation` (commit `294caef`, since `main` 
 | `tools/verify_dialogs.py` | `settings` tabs (`account`, `appearance`, `game`, `audio`), `analysis_setup` | Add `settings_analysis` tab audit + keep `analysis_setup` audit |
 
 *(Selector changes will be finalized in Phase D once all suites are green.)*
+
+
+## Deeper-Look Persistence & Polish (`feat/layout-matrix`)
+
+- **Persistent deeper arrows (`settings.analysis.deeper`)**: additive `{ n: 1..5, show: boolean }` inside `v: 2` settings (default `{ n: 1, show: false }`). Leaving the deeper view back to the main analysis panel keeps the numbered arrows (`1..N`) on the board and shows `[data-testid="deeper-chip"]` (`"Đang hiện N nước trên bàn cờ ✕"`) plus dynamic `"Tính sâu hơn · N nước ›"`.
+- **Ply stepping & concurrency**: stepping to another ply clears stale arrows immediately and debounces (`250 ms`) recomputation for the new FEN, queuing cleanly behind any active whole-game analysis (`"Đang chờ máy…"`). Dismissing `✕` clears arrows and sets `show: false`.
+- **Visual Polish (P1–P5)**:
+  - **P1**: single `"Sau N nước"` label (removed duplication).
+  - **P2**: auto-zoomed trajectory Y-axis `[min-8, max+8]` clamped to `0..100` (`data-y-range`) with `11 px` end labels and D10 point-0 alignment with the verdict bar.
+  - **P3**: enlarged radar chart viewBox (`280×216`, `R=74`, `max-height: 260px`) filling ~95% of free card height; `.an-chart-card { justify-content: flex-start }` removes tall-screen vertical gaps.
+  - **P4**: clustered graph markers (`brilliant`/`blunder`/`missed_mate` capped at 12; `mistake` rendered as `2 px` baseline ticks; gold cursor dot).
+  - **P5**: `?test=1&fakeEngine=1` deterministic fake engine adapter strictly guarded by `?test`.
+- **Curated screenshots**: [`docs/screenshots/analysis_deeper_kept.png`](screenshots/analysis_deeper_kept.png), [`docs/screenshots/analysis_peek_mobile.png`](screenshots/analysis_peek_mobile.png).

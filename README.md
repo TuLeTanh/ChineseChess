@@ -200,6 +200,26 @@ node server/index.js --lan
 |---|---|---|
 | ![Tạo phòng trên điện thoại](docs/screenshots/online_room_mobile.png) | ![Nhập mã phòng trên điện thoại](docs/screenshots/online_join_mobile.png) | ![Lời mời tái đấu trên điện thoại](docs/screenshots/online_rematch_mobile.png) |
 
+## Hỗ trợ các kích thước màn hình
+
+Giao diện tự động chọn bố cục (`desktop` / `side` / `stack`) và tầng kích thước (`sm` / `md` / `lg` / `xl`) theo kích thước khung nhìn thực tế mà không tạo lại bàn cờ khi thay đổi kích thước hay xoay màn hình:
+
+- **Điện thoại dọc (`sm-stack`)**: bảng phân tích mở dạng không che bàn cờ (`aria-modal="false"`), hỗ trợ thu gọn xuống thanh **72 px (`peek`)** để quan sát trọn vẹn bàn cờ và các mũi tên **Tính sâu hơn**.
+- **Điện thoại ngang & cửa sổ hẹp (`side`)**: bàn cờ tối đa theo chiều cao bên trái, bảng thông tin + thanh điều khiển nhanh bên phải (kể cả nút **Đầu hàng** 1 chạm).
+- **Máy tính bảng dọc & iPad Split View (`md-stack`)**: thanh điều khiển căn giữa (`640 px`) và bảng phân tích 2 cột gọn gàng.
+- **Máy tính để bàn, cửa sổ thu nhỏ & Zoom 125%–200%**: tự co giãn chiều cao xuống dưới `680 px` không cắt bàn cờ, không tràn thanh cuộn, giữ nguyên mũi tên **Tính sâu hơn** kèm thẻ `Đang hiện N nước trên bàn cờ ✕` khi quay lại bảng chính.
+
+Chi tiết ma trận 62 thiết bị xem tại [`docs/LAYOUT_MATRIX.md`](docs/LAYOUT_MATRIX.md) và [`docs/LAYOUT_SCOREBOARD.md`](docs/LAYOUT_SCOREBOARD.md). Kiểm thử nhanh ma trận bố cục:
+
+```powershell
+python tools/verify_layout_matrix.py --quick
+```
+
+| | | |
+|---|---|---|
+| ![Điện thoại](docs/screenshots/layout_contact_phones.jpg) | ![Máy tính bảng & Split View](docs/screenshots/layout_contact_tablets.jpg) | ![Máy tính thu nhỏ & Zoom](docs/screenshots/layout_contact_desktop_resized.jpg) |
+| ![Giữ mũi tên Tính sâu hơn](docs/screenshots/analysis_deeper_kept.png) | ![Thanh peek phân tích trên điện thoại](docs/screenshots/analysis_peek_mobile.png) | |
+
 ## Cách chơi
 
 - **Chế độ chơi**: chọn **Hai người** hoặc **Đấu máy** ở đầu bảng phải.

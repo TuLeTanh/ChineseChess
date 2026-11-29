@@ -82,3 +82,14 @@ All devices live in [`tests/layout/devices.json`](../tests/layout/devices.json):
 - **iPad Split View / Slide Over widths** (`320x1024`, `375x1180`, `438x834`, `507x834`, `678x834`, `694x1180`) are approximations of iPadOS 1/3, 1/2, and 2/3 split panes on iPad Air / Pro 11" / 13".
 - **Browser Zoom emulation** sets CSS viewport to `round(baseW / zoom)` × `round(baseH / zoom)` and `deviceScaleFactor = zoom`.
 - **Stress sizes** (`fold_folded 280x653`, `653x280`, `400x600`) are verified for zero exceptions, zero console errors, and control reachability (scrolling allowed).
+
+
+## Phase C Final Resolution Summary
+
+All 7 Phase A mismatches and two additional `--full`-matrix catches are resolved on `feat/layout-matrix`:
+
+1. **Responsive tiers (`data-tier="sm|md|lg|xl"`)**: `computeTier(w, h, mode)` in `js/ui/touchMath.js` and `LayoutManager` (`js/ui/layoutManager.js`) stamp `data-tier` and expose `window.__layout.tier` & `lastRecomputeMs` (`max 0.2 ms` across 104 resize steps, zero `svg.board-svg` recreation).
+2. **Non-modal phone analysis sheet + `peek` (72 px)**: `BottomSheet` (`js/ui/bottomSheet.js`) sets `aria-modal="false"`, hides the dim backdrop on the `analysis` tab, sizes `half` via `sheetHeights()`, and collapses `full/half -> peek -> closed` on `Esc` or handle tap so the board and deeper arrows remain visible (`docs/screenshots/analysis_peek_mobile.png`). Modal tabs (`moves`/`options`/`pool`) preserve `60%` half-height so `.move-timeline` stays scrubbable (`T8 PASS`).
+3. **Tablet portrait & Split View (`md-stack`)**: centred `640 px` `.mobile-controls-bar` and 2-column `.an-main-grid` inside the analysis panel (`docs/screenshots/layout_contact_tablets.jpg`).
+4. **100% Feature Reachability (`L6` 944/944)**: added `[data-action="local-resign"]` in `.controls-grid` (`stack` `Tùy chọn` tab) and swapped the unused `sheet` button in `side` layout's `.mobile-controls-bar` for `local-resign` (`Đầu hàng`).
+5. **Short desktop windows (`1280x600`, `960x600`, `150% zoom`)**: `.game-shell[data-layout="desktop"] { min-height: 0; }` prevents `.app-shell`'s legacy `680 px` minimum from clipping the board vertically while leaving `1600x900`/`1180x780` unchanged (`M8 = 0.686% <= 1.5%`).

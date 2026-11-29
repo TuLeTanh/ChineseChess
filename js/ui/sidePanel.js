@@ -882,6 +882,7 @@ export class SidePanel {
         <button type="button" class="pill-btn" data-action="undo">Đi lại</button>
         <button type="button" class="pill-btn" data-action="flip" title="Xoay bàn cờ (F)">Xoay bàn</button>
         <button type="button" class="pill-btn" data-action="theme">Giao diện</button>
+        <button type="button" class="pill-btn pill-btn-resign" data-action="local-resign">Đầu hàng</button>
       </div>
 
       <div class="audio-bar">
@@ -1003,6 +1004,10 @@ export class SidePanel {
     });
     this.hintBtn.addEventListener('click', () => this.callbacks.onHint());
     this.resignBtn.addEventListener('click', () => this.requestResign());
+    const sheetLocalResign = this.container.querySelector('.controls-grid [data-action="local-resign"]');
+    if (sheetLocalResign) {
+      sheetLocalResign.addEventListener('click', () => this.openLocalResignModal());
+    }
 
     // Move list clicks (delegated)
     this.moveStartChip.addEventListener('click', () => {

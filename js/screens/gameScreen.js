@@ -577,13 +577,16 @@ export function createGameScreen(ctx) {
             ];
           }
         } else {
+          const isSideLayout = (layoutManager && layoutManager.mode === 'side') || container.dataset.layout === 'side';
           buttons = [
             { act: 'undo', icon: '↩', label: 'Đi lại', disabled: !canUndo },
             ...(showAnalyze
               ? [{ act: 'analyze', icon: '📊', label: 'Phân tích', disabled: false }]
               : [{ act: 'new', icon: '＋', label: 'Ván mới', disabled: false }]),
             { act: 'flip', icon: '⇅', label: 'Xoay bàn', disabled: false },
-            { act: 'sheet', icon: '⌃', label: 'Nước đi', disabled: false },
+            isSideLayout
+              ? { act: 'local-resign', icon: '🏳', label: 'Đầu hàng', disabled: gameOver }
+              : { act: 'sheet', icon: '⌃', label: 'Nước đi', disabled: false },
           ];
         }
 
@@ -608,6 +611,7 @@ export function createGameScreen(ctx) {
         else if (act === 'analyze') openAnalysis();
         else if (act === 'hint') controller.handleHint();
         else if (act === 'resign') sidePanel.requestResign();
+        else if (act === 'local-resign') sidePanel.requestLocalResign();
         else if (act === 'online-draw') {
           if (onlineBridge && onlineBridge.drawBtn) onlineBridge.drawBtn.click();
         } else if (act === 'sheet') {
@@ -742,6 +746,7 @@ export function createGameScreen(ctx) {
         onChange: ({ mode: layoutMode, compactBoard }) => {
           if (boardView) boardView.setCompactMode(compactBoard);
           if (bottomSheet) bottomSheet.setEnabled(layoutMode === 'stack');
+          if (controller) renderMobileControls({ isReview: controller.isReview, viewPly: controller.viewPly });
         },
       });
 

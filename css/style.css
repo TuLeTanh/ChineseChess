@@ -5699,7 +5699,7 @@ body.mode-effects .board-stage {
 .an-chart-card {
   flex: 1 1 auto;
   min-height: 0;
-  justify-content: space-between;
+  justify-content: flex-start;
 }
 
 .an-hairline {
@@ -6276,4 +6276,83 @@ body.mode-effects .board-stage {
     transition: none !important;
     animation: none !important;
   }
+}
+
+
+/* =====================================================================
+ * Layout Matrix & Deeper Persistence Polish (C1..C3)
+ * ===================================================================== */
+
+.an-deeper-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  font-size: 11.5px;
+  color: #BAE6FD;
+}
+.an-deeper-chip-close {
+  border: none;
+  background: transparent;
+  color: #BAE6FD;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+  min-width: 28px;
+  min-height: 28px;
+}
+.an-deeper-chip-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* P3: Pentagon uses free height of its card (max 260px, tight legend) */
+.an-pentagon-host {
+  max-height: 260px;
+}
+.an-radar-svg {
+  max-height: 256px;
+}
+
+/* C2: Phone Analysis Sheet Peek Bar (visible only in peek state) */
+.an-peek-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary, #EADBC4);
+}
+[data-layout="stack"] [data-testid="bottom-sheet"][data-state="peek"] .an-peek-bar {
+  display: flex;
+}
+[data-layout="stack"] [data-testid="bottom-sheet"][data-state="peek"] .an-sticky-header,
+[data-layout="stack"] [data-testid="bottom-sheet"][data-state="peek"] .an-scroll-body {
+  display: none;
+}
+
+/* C2: md-stack tier (iPad portrait & split view >= 600px) */
+[data-layout="stack"] .side-panel:not(.is-analysis-open) .compact-panel-footer {
+  display: flex;
+  flex: 0 0 auto;
+  padding-top: 6px;
+}
+[data-layout="stack"][data-tier="md"] .mobile-controls-bar {
+  max-width: 640px;
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+}
+[data-layout="stack"][data-tier="md"] .an-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
 }

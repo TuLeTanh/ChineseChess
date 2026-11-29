@@ -308,12 +308,12 @@ test('U6. deeperLook evaluates n=1..5, extends short PV, truncates illegal, cach
 test('U7. settings.analysis defaults and tolerant validation without schema bump', () => {
   const def = createDefaultSettings();
   assert.equal(def.v, 2);
-  assert.deepEqual(def.analysis, { preset: 'chuan', arrows: true });
+  assert.deepEqual(def.analysis, { preset: 'chuan', arrows: true, deeper: { n: 1, show: false } });
 
   const bad = normalizeSettings({ analysis: { preset: 'invalid', arrows: 'yes' } });
   assert.equal(bad.v, 2);
-  assert.deepEqual(bad.analysis, { preset: 'chuan', arrows: true });
+  assert.deepEqual(bad.analysis, { preset: 'chuan', arrows: true, deeper: { n: 1, show: false } });
 
   const good = normalizeSettings({ analysis: { preset: 'sau', arrows: false } });
-  assert.deepEqual(good.analysis, { preset: 'sau', arrows: false });
+  assert.deepEqual(good.analysis, { preset: 'sau', arrows: false, deeper: { n: 1, show: false } });
 });

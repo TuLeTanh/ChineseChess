@@ -39,6 +39,45 @@ export function computeLayoutMode(w, h) {
 }
 
 /**
+ * Pure tier classification from viewport dimensions and layout mode.
+ * @param {number} w
+ * @param {number} h
+ * @param {'desktop'|'side'|'stack'} [mode]
+ * @returns {'xs'|'sm'|'md'|'short'|'std'|'wide'}
+ */
+export function computeTier(w, h, mode = computeLayoutMode(w, h)) {
+  if (mode === 'stack') {
+    if (w < 360) return 'xs';
+    if (w < 600) return 'sm';
+    return 'md';
+  }
+  if (mode === 'side') {
+    return h < 420 ? 'short' : 'std';
+  }
+  return w >= 1600 ? 'wide' : 'std';
+}
+
+/**
+ * Compute phone/tablet bottom sheet heights { peek, half, full }.
+ * `half` is content-sized and clamped so the board stays visible when space allows.
+ * @param {'desktop'|'side'|'stack'} layout
+ * @param {string} tier
+ * @param {number} contentHeight
+ * @param {number} viewportH
+ * @param {number} boardBottom
+ */
+export function sheetHeights(layout, tier, contentHeight, viewportH, boardBottom) {
+  const vh = Math.max(320, Number(viewportH) || 640);
+  const peek = 72;
+  const full = Math.round(vh * 0.92 - 44);
+  const freeBelowBoard = Math.max(0, Math.round(vh - (Number(boardBottom) || 0)));
+  const maxHalf = Math.max(160, Math.min(full, freeBelowBoard));
+  const desired = Math.max(160, Math.round(Number(contentHeight) || 220));
+  const half = clamp(desired, 160, maxHalf);
+  return { peek, half, full };
+}
+
+/**
  * Compute largest board rectangle with aspect 1050:1150 fitting the free area.
  * @param {'desktop' | 'side' | 'stack'} layoutMode
  * @param {number} w

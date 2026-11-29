@@ -4,7 +4,7 @@
  * sets `data-layout="desktop|side|stack"` and CSS custom properties without
  * ever re-parenting DOM nodes or recreating the board.
  */
-import { computeLayoutMode, computeBoardRect } from './touchMath.js';
+import { computeLayoutMode, computeTier, computeBoardRect } from './touchMath.js';
 
 function parseSafeOverride() {
   try {
@@ -92,16 +92,14 @@ export class LayoutManager {
 
   updateNow() {
     if (this._disposed || !this.rootEl) return;
+    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
     const w = Math.max(1, Math.round(window.innerWidth));
     const h = Math.max(1, Math.round(window.innerHeight));
     const vvh = window.visualViewport ? Math.round(window.visualViewport.height) : h;
     const safe = this._readSafeInsets();
 
-    const docStyle = document.documentElement.style;
-    docStyle.setProperty('--app-h', `${h}px`);
-    docStyle.setProperty('--vvh', `${vvh}px`);
-
     const mode = computeLayoutMode(w, h);
+    const tier = computeTier(w, h, mode);
     const defaultStackFreeH = h - (44 + 44 + 36 + 44 + 52) - safe.top - safe.bottom;
     const stackAvailW = w - safe.left - safe.right;
     const shortStack =
@@ -138,11 +136,16 @@ export class LayoutManager {
       aspect: compactBoard ? 904 / 1004 : 1050 / 1150,
     });
 
-    const key = `${mode}|${w}x${h}|${vvh}|${compactBoard}|${safe.top},${safe.right},${safe.bottom},${safe.left}`;
+    const key = `${mode}|${tier}|${w}x${h}|${vvh}|${compactBoard}|${safe.top},${safe.right},${safe.bottom},${safe.left}`;
     if (key === this._lastKey) return;
     this._lastKey = key;
 
-    this.rootEl.dataset.layout = mode;
+    const docStyle = document.documentElement.style;
+    docStyle.setProperty('--app-h', `${h}px`);
+    docStyle.setProperty('--vvh', `${vvh}px`);
+
+    if (this.rootEl.dataset.layout !== mode) this.rootEl.dataset.layout = mode;
+    if (this.rootEl.dataset.tier !== tier) this.rootEl.dataset.tier = tier;
     if (shortStack) {
       this.rootEl.dataset.compactChrome = '1';
     } else {
@@ -156,14 +159,17 @@ export class LayoutManager {
     }
     this.rootEl.style.setProperty('--controls-h', `${chrome.controls}px`);
 
-    this.current = { mode, boardRect, compactBoard, safe };
+    const lastRecomputeMs = typeof performance !== 'undefined' ? Number((performance.now() - t0).toFixed(2)) : 0;
+    this.current = { mode, tier, boardRect, compactBoard, safe, lastRecomputeMs };
 
     if (this.testMode && typeof window !== 'undefined') {
       window.__layout = {
         mode,
+        tier,
         boardRect,
         sheetState: this._sheetState,
         safe,
+        lastRecomputeMs,
       };
     }
 

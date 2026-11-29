@@ -136,6 +136,10 @@ def run_matrix(
                             # Close any opened menu/modal/sheet cleanly
                             page.keyboard.press("Escape")
                             page.wait_for_timeout(40)
+                            # If overflow menu is still open, click its trigger to close
+                            if page.locator('[data-testid="panel-overflow-menu"]:not([hidden])').count() > 0:
+                                page.locator('[data-testid="panel-menu-btn"]').click()
+                                page.wait_for_timeout(30)
                             rec("L6_reachability", ok_f, f"{tag}/{feat['id']} ({exp_m})")
 
                     # 2. Analysed 72-ply review state
@@ -208,7 +212,7 @@ def main() -> int:
         st = "PASS" if v["fail"] == 0 else "FAIL"
         if st == "FAIL":
             any_fail = True
-        print(f"  {k:20s} {st:6s} pass={v['pass']} fail={v['fail']} {v['fails'][:3]}")
+        print(f"  {k:20s} {st:6s} pass={v['pass']} fail={v['fail']} {v['fails'][:10]}")
     print(f"  {'console_errors':20s} {'PASS' if res['console_errors']['count']==0 else 'FAIL':6s} {res['console_errors']}")
     if args.baseline:
         return 0

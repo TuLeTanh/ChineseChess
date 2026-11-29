@@ -26,7 +26,7 @@
       "state": "game_local",
       "paths": {
         "desktop": [{ "action": "check", "selector": "[data-pact=\"undo\"]" }],
-        "side": [{ "action": "check", "selector": "[data-pact=\"undo\"]" }],
+        "side": [{ "action": "check", "selector": "[data-maction=\"undo\"]" }],
         "stack": [{ "action": "check", "selector": "[data-maction=\"undo\"]" }]
       }
     },
@@ -36,10 +36,11 @@
       "state": "game_local",
       "paths": {
         "desktop": [{ "action": "check", "selector": "[data-pact=\"local-resign\"]" }],
-        "side": [{ "action": "check", "selector": "[data-pact=\"local-resign\"]" }],
+        "side": [{ "action": "check", "selector": "[data-maction=\"local-resign\"]" }],
         "stack": [
           { "action": "click", "selector": "[data-maction=\"sheet\"]" },
-          { "action": "check", "selector": "[data-pact=\"local-resign\"]" }
+          { "action": "click", "selector": "[data-stab=\"options\"]" },
+          { "action": "check", "selector": "[data-action=\"local-resign\"]" }
         ]
       }
     },
@@ -52,10 +53,7 @@
           { "action": "click", "selector": "[data-testid=\"panel-menu-btn\"]" },
           { "action": "check", "selector": "[data-mitem=\"flip\"]" }
         ],
-        "side": [
-          { "action": "click", "selector": "[data-testid=\"panel-menu-btn\"]" },
-          { "action": "check", "selector": "[data-mitem=\"flip\"]" }
-        ],
+        "side": [{ "action": "check", "selector": "[data-maction=\"flip\"]" }],
         "stack": [{ "action": "check", "selector": "[data-maction=\"flip\"]" }]
       }
     },
@@ -69,8 +67,8 @@
           { "action": "check", "selector": "[data-mitem=\"notation\"]" }
         ],
         "side": [
-          { "action": "click", "selector": "[data-testid=\"panel-menu-btn\"]" },
-          { "action": "check", "selector": "[data-mitem=\"notation\"]" }
+          { "action": "click", "selector": "[data-nav=\"settings\"]" },
+          { "action": "check", "selector": "[data-testid=\"set-notation-toggle\"]" }
         ],
         "stack": [
           { "action": "click", "selector": "[data-nav=\"settings\"]" },
@@ -87,10 +85,7 @@
           { "action": "click", "selector": "[data-testid=\"panel-menu-btn\"]" },
           { "action": "check", "selector": "[data-mitem=\"export\"]" }
         ],
-        "side": [
-          { "action": "click", "selector": "[data-testid=\"panel-menu-btn\"]" },
-          { "action": "check", "selector": "[data-mitem=\"export\"]" }
-        ],
+        "side": [{ "action": "check", "selector": "[data-testid=\"top-save-btn\"]" }],
         "stack": [{ "action": "check", "selector": "[data-testid=\"top-save-btn\"]" }]
       }
     },
@@ -100,7 +95,7 @@
       "state": "game_local",
       "paths": {
         "desktop": [{ "action": "check", "selector": "[data-testid=\"panel-analyze-btn\"]" }],
-        "side": [{ "action": "check", "selector": "[data-testid=\"panel-analyze-btn\"]" }],
+        "side": [{ "action": "check", "selector": "[data-maction=\"analyze\"]" }],
         "stack": [{ "action": "check", "selector": "[data-maction=\"analyze\"]" }]
       }
     },

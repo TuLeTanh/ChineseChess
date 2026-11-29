@@ -9,19 +9,20 @@ Tài liệu mô tả kiến trúc, thuật toán chấm điểm, và giao diện
 - **Cờ Úp (Jieqi)**: Chưa hỗ trợ phân tích ở mọi chế độ; nút **Phân tích** được ẩn và menu `⋯` hiển thị dòng ghi chú *"Cờ Úp chưa hỗ trợ phân tích"*.
 - Nếu người dùng chọn **Chơi tiếp từ đây** từ màn hình xem lại, ván mới bắt đầu sạch sẽ (trừ chế độ Hai người nơi người dùng có thể chủ động mở lại **Phân tích**).
 
-## 1b. Giao diện Phân tích Toàn bảng (Full-Swap)
+## 1b. Giao diện Phân tích v2 (Gọn không cuộn, Ngũ giác & Tính sâu hơn)
 
-Khi bấm **Phân tích**, toàn bộ bảng bên phải (hoặc bảng trượt toàn màn hình trên điện thoại) được thay thế bởi bảng Phân tích gồm các khối rõ ràng:
-- **Thanh tiêu đề cố định**: `← Về ván` (hoặc phím `Esc` để quay về và giữ nguyên vị trí cuộn), tên động cơ (`Pikafish` / `Nội bộ`), và menu `⋯` chọn mức độ (`Nhanh` / `Chuẩn` / `Sâu`).
-- **Thẻ Nhận định (5 mức tiếng Việt)** theo tỷ lệ thắng của Đỏ:
-  - `≥ 75%`: **Đỏ lợi thế lớn**
-  - `58% – 75%`: **Đỏ ưu thế**
-  - `42% – 58%`: **Cân bằng**
-  - `25% – 42%`: **Đen ưu thế**
-  - `< 25%`: **Đen lợi thế lớn**
-- **Thẻ Chất lượng nước đi**: hiển thị phân loại, câu giải thích tiếng Việt về mức tụt tỷ lệ thắng, nút **Xem nước tốt hơn** và **Thử nước này**.
-- **Phương án tiếp theo (6 nước / 3 lượt mỗi bên)**: mọi nước trong chuỗi PV đều được kiểm tra hợp lệ qua `XiangqiRules`. Bấm vào bất kỳ thẻ nước nào để xem trước bàn cờ không phá hủy lịch sử (*"Đang xem phương án của máy"*, mũi tên đánh số `1..6`, nhấn `Esc` hoặc **Thoát** để quay lại). Nút **Sâu hơn** mở rộng lên **8 nước** (lưu kèm trong cache phân tích).
-- **Thanh đánh giá (`EvalBar`)**: rộng `24 px` trên máy tính (chỉ số luôn cách mép `≥ 4 px`, tự đảo đầu ở thế cực đoan) và ngang `10 px` trên điện thoại dọc.
+Khi bấm **Phân tích**, toàn bộ bảng bên phải (320 px trên máy tính, hoặc bảng trượt toàn màn hình trên điện thoại, 2 cột trên màn hình ngang `< 500 px`) hiển thị gọn không thanh cuộn:
+- **Thanh tiêu đề cố định (`40 px`)**: `← Về ván`, `Phân tích` + tên động cơ (`Pikafish` / `Nội bộ (yếu hơn)`), và menu `⋯` (`Cài đặt phân tích…`, `Kèm phân tích khi xuất`).
+- **Thanh bước nước (`40 px`)**: `⏮ ◀ Nước X / Y ▶ ⏭`.
+- **Thẻ trên (Nhận định + Chất lượng + Tính sâu hơn)**:
+  - **Nhận định 5 mức tiếng Việt** (`≥75%` Đỏ lợi thế lớn, `58–75%` Đỏ hơi hơn, `42–58%` Cân bằng, `25–42%` Đen hơi hơn, `<25%` Đen lợi thế lớn), điểm tiếng Việt (`Đỏ +1.8`, `Đen +2.4`, `Cân bằng`, `Chiếu bí sau 3 nước`, `Chiếu bí` — không dùng ký hiệu `M3`/`#`), thanh 2 màu `10 px` và chỉ số `Đỏ x %` / `Đen y %` (`x + y = 100`).
+  - **Chất lượng nước đi**: hiển thị biểu tượng + nhãn tiếng Việt (kèm `!! Thiên tài` màu ngọc lam), nước đi theo kiểu ghi hiện tại kèm dạng còn lại trong ngoặc, mức tụt `%` và dòng `Nước tốt hơn: <nước> [Xem] [Thử nước này]` cho các nhóm sai lầm.
+  - **Nút `Tính sâu hơn ›`**: mở màn hình con `js/ui/deeperView.js` với bộ chọn `1 2 3 4 5` nước (mỗi nước là 1 ply), quỹ đạo `N+1` điểm, 1 dòng nước đi rút gọn, mũi tên đánh số `1..N`, và nút `▶ Xem trên bàn cờ` phát lại `700 ms/nước` không phá hủy lịch sử ván. Thuật toán `js/analysis/deeperLook.js` kiểm tra hợp lệ qua `XiangqiRules`, mở rộng PV ngắn bằng tìm kiếm biên (`300 ms` Pikafish / độ sâu `4` JS), cache theo `(fen, n, preset, engineKind)` và tái sử dụng tiền tố đã tính.
+- **Thẻ biểu đồ (Biểu đồ mảnh + Ngũ giác + Chú thích)**:
+  - **Biểu đồ đánh giá mảnh** (`48 px` máy tính / `44 px` điện thoại): đường giữa `50%`, chấm `Thiên tài` (ngọc lam), `Sai lầm` (cam), `Sai lầm nặng` (đỏ), kéo mượt bằng pointer capture, phím `[` / `]` nhảy tới sai lầm trước/sau.
+  - **Biểu đồ Ngũ giác (`js/ui/radarChart.js`, SVG thuần)**: 5 trục theo chiều kim đồng hồ từ đỉnh: **Thiên tài** (`brilliant`), **Tốt nhất** (`best`, `only_move`), **Tốt** (`good`), **Sai lầm** (`inaccuracy`, `mistake`), **Sai lầm nặng** (`blunder`, `missed_mate`). Đỏ nét liền + chấm tròn, Đen nét đứt + hình thoi, giới hạn trục chung làm tròn lên bội 10 (tối thiểu 20%), vùng chạm `44 px`, `aria-live` + bảng `sr-only`.
+- **Cài đặt đồng bộ (`settings.analysis`)**: lưu `{ preset: 'nhanh'|'chuan'|'sau', arrows: boolean }` trong `xq_settings_v1` (cùng schema `v2`), dùng chung giữa tab **Cài đặt → Phân tích** và hộp thoại **Cài đặt phân tích**.
+- **Thanh đánh giá (`EvalBar`)**: rộng `24 px` trên máy tính, hiển thị dạng gọn (`+1.8`, `Bí 3`, `Bí`).
 
 ## 2. Động cơ phân tích
 
@@ -46,7 +47,8 @@ Khi bấm **Phân tích**, toàn bộ bảng bên phải (hoặc bảng trượt
   - Ngược lại dùng hàm logistic với hằng số $K = 150$: $\frac{100}{1 + e^{-cp / 150}}$.
 - **Độ chính xác từng nước (`moveAccuracy`)** theo công thức kiểu Lichess từ mức tụt tỷ lệ thắng $\Delta W$:
   $$\text{acc}(\Delta W) = \text{clamp}_{[0, 100]}\!\left(103.1668 \cdot e^{-0.04354 \cdot \Delta W} - 3.1669\right)$$
-- **Phân loại nước đi**:
+- **Phân loại nước đi (`classifierVersion: 2`)**:
+  - `!!` **Thiên tài** (`brilliant`, ưu tiên trên `best`, chỉ Cờ Tướng): thỏa đồng thời (a) tụt tỷ lệ thắng $\Delta W \le 2\%$, (b) tỷ lệ thắng của người đi trước nước $\le 85\%$ và sau nước $\ge 45\%$, (c) là **thí quân thật**: nước đáp hay nhất của đối thủ ăn quân người đi, và sau tối đa 3 ply (nước đi + đáp + nước tiếp theo trong PV), chênh lệch vật chất của người đi giảm $\le -200$ điểm (theo giá trị `js/ai/eval.js`: Xe `900`, Pháo `450`, Mã `400`, Tượng `200`, Sĩ `200`, Tốt `100` hoặc `200` sau khi qua sông, không tính Tướng), (d) không thuộc nhóm sai lầm.
   - `★` **Tốt nhất** (`best`): trùng nước tốt nhất của động cơ, hoặc $\Delta W < 2\%$ (hoặc ply 1–2 khai cuộc với $\Delta W < 5\%$).
   - `!` **Nước duy nhất** (`only_move`): trùng nước tốt nhất và nước tốt thứ hai tụt $\ge 15\%$.
   - `✓` **Tốt** (`good`): $\Delta W < 5\%$.
@@ -54,6 +56,7 @@ Khi bấm **Phân tích**, toàn bộ bảng bên phải (hoặc bảng trượt
   - `?` **Sai lầm** (`mistake`): $10\% \le \Delta W < 20\%$.
   - `??` **Sai lầm nghiêm trọng** (`blunder`): $\Delta W \ge 20\%$.
   - `??` **Bỏ lỡ chiếu bí** (`missed_mate`): có chiếu bí bắt buộc trước nước đi nhưng đánh mất sau nước đi.
+- **Tự động nâng cấp khi tải (`upgradeAnalysisRecord`)**: khi mở bản phân tích lưu từ phiên bản cũ (`classifierVersion < 2`), hệ thống tự tính lại phân loại `brilliant` và dữ liệu biểu đồ ngũ giác từ `positions` đã lưu hoàn toàn đồng bộ (0 lệnh gọi động cơ, không cần migration IndexedDB).
 
 ## 4. Lưu trữ và Xuất
 

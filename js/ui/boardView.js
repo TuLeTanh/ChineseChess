@@ -785,6 +785,7 @@ export class BoardView {
       role: 'application',
       'aria-label': 'Bàn cờ tướng',
     });
+    this.svg.dataset.nodeId = `board-svg-${Date.now()}-${Math.floor(Math.random() * 1e5)}`;
 
     this.defsHost = svgEl('g', { class: 'layer-defs' });
     this.boardBase = svgEl('g', { class: 'layer-board-base' });
@@ -1694,16 +1695,21 @@ export class BoardView {
         txt.textContent = String(opts.badge);
         g.appendChild(txt);
       }
-      this.layerSelection.appendChild(g);
+      const parent = opts.targetParent || this.layerSelection;
+      parent.appendChild(g);
     };
 
     if (this.analysisArrows && this.analysisArrows.length > 0) {
+      const hasDeeper = this.analysisArrows.some((a) => Boolean(a.badge));
+      const deeperGroup = hasDeeper ? svgEl('g', { 'data-testid': 'deeper-arrows' }) : null;
+      if (deeperGroup) this.layerSelection.appendChild(deeperGroup);
       for (const a of this.analysisArrows) {
         drawArrow(a.from, a.to, a.color || '#38BDF8', a.opacity ?? 0.85, 'analysis-arrow', {
           kind: a.kind,
           offset: a.offset,
           dashed: a.dashed,
           badge: a.badge,
+          targetParent: a.badge && deeperGroup ? deeperGroup : this.layerSelection,
         });
       }
     }

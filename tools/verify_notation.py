@@ -192,25 +192,19 @@ def run_suite(baseline: bool = False) -> dict[str, Any]:
             # ---------------- N4 & N8: Analysis panel (ply 9 blunder h0h7 = Xe 2 tiến 7) ----------------
             page.goto(f"{base}/?test#/play/cotuong/review?id=not-arch-xq&analyze=1&auto=1&preset=fast", wait_until="domcontentloaded")
             page.wait_for_function("() => window.__analysis && window.__analysis.analyzed === 11", timeout=25000)
-            page.locator(".an-mistake-item").first.click()
+            page.locator('circle[data-mistake-ply]').first.click()
             page.wait_for_timeout(250)
-            n4 = page.evaluate("""() => {
-                const q = document.querySelector('[data-testid="an-quality-card"]')?.textContent || '';
-                const played = document.querySelector('[data-testid="an-played-row"]')?.textContent || '';
-                const mist = document.querySelector('.an-mistake-item')?.textContent || '';
-                const pv0 = document.querySelector('.an-pv-chip')?.textContent || '';
-                return { q, played, mist, pv0 };
-            }""")
+            q_txt = page.evaluate("() => document.querySelector('[data-testid=\"an-quality\"]')?.textContent || ''")
+            page.locator('[data-testid="an-deeper-btn"]').click()
+            page.wait_for_selector('[data-testid="an-deeper-line"]', state="visible", timeout=8000)
+            pv_line = page.evaluate("() => document.querySelector('[data-testid=\"an-deeper-line\"]')?.textContent || ''")
             results["N4_N8_analysis"] = {
                 "status": "PASS" if (
-                    "Xe 2 tiến 7" in n4["q"] and "(h0h7)" in n4["q"]
-                    and "Xe 2 tiến 7" in n4["played"] and "(h0h7)" in n4["played"]
-                    and "Xe 2 tiến 7" in n4["mist"]
-                    and any(w in n4["pv0"] for w in ("Tướng", "Sĩ", "Tượng", "Xe", "Pháo", "Mã", "Tốt"))
+                    "Xe 2 tiến 7" in q_txt and "(h0h7)" in q_txt
+                    and any(w in pv_line for w in ("Tướng", "Sĩ", "Tượng", "Xe", "Pháo", "Mã", "Tốt"))
                 ) else "FAIL",
-                "q_sample": n4["q"].strip()[:90],
-                "played_sample": n4["played"].strip()[:60],
-                "pv0": n4["pv0"].strip(),
+                "q_sample": q_txt.strip()[:90],
+                "pv_line": pv_line.strip()[:60],
             }
 
             # ---------------- N5: Cờ Úp reveal chip shows covered-square type + LẬT + "lật ra" tooltip ----------------

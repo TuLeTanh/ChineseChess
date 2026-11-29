@@ -181,15 +181,17 @@ def run_suite(baseline: bool = False) -> dict[str, Any]:
                     const c = document.querySelector('[data-testid="compact-panel-body"]');
                     return Boolean(c && getComputedStyle(c).display === 'none');
                 }""")
-                # Wait for live position verdict + PV chips
-                page.wait_for_selector('[data-testid="an-verdict-card"]', state="visible", timeout=5000)
-                page.wait_for_function("() => document.querySelectorAll('.an-pv-chip').length >= 2", timeout=6000)
+                # Wait for live position verdict + deeper-look button
+                page.wait_for_selector('[data-testid="an-verdict"]', state="visible", timeout=5000)
+                page.wait_for_selector('[data-testid="an-deeper-btn"]', state="visible", timeout=5000)
                 live_ms = int((time.monotonic() - t0) * 1000)
 
-                # Click PV chip -> ghost preview banner appears, Esc returns without mutating history
+                # Open Deeper View -> click "Xem trên bàn cờ" -> ghost preview banner appears, Esc returns without mutating history
                 plies_before = page.evaluate("window.__board.history.length")
-                page.locator('.an-pv-chip').first.click()
-                page.wait_for_timeout(150)
+                page.locator('[data-testid="an-deeper-btn"]').click()
+                page.wait_for_selector('[data-testid="an-deeper-play"]', state="visible", timeout=8000)
+                page.locator('[data-testid="an-deeper-play"]').click()
+                page.wait_for_timeout(200)
                 preview_banner = page.locator('[data-testid="pv-preview-banner"]').is_visible()
                 page.keyboard.press("Escape")
                 page.wait_for_timeout(120)

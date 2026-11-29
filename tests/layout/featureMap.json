@@ -1,0 +1,132 @@
+{
+  "features": [
+    {
+      "id": "back_lobby",
+      "label": "Về sảnh",
+      "state": "game_local",
+      "paths": {
+        "desktop": [{ "action": "check", "selector": "[data-nav=\"lobby\"]" }],
+        "side": [{ "action": "check", "selector": "[data-nav=\"lobby\"]" }],
+        "stack": [{ "action": "check", "selector": "[data-nav=\"lobby\"]" }]
+      }
+    },
+    {
+      "id": "settings",
+      "label": "Cài đặt",
+      "state": "game_local",
+      "paths": {
+        "desktop": [{ "action": "check", "selector": "[data-nav=\"settings\"]" }],
+        "side": [{ "action": "check", "selector": "[data-nav=\"settings\"]" }],
+        "stack": [{ "action": "check", "selector": "[data-nav=\"settings\"]" }]
+      }
+    },
+    {
+      "id": "undo",
+      "label": "Đi lại",
+      "state": "game_local",
+      "paths": {
+        "desktop": [{ "action": "check", "selector": "[data-pact=\"undo\"]" }],
+        "side": [{ "action": "check", "selector": "[data-maction=\"undo\"]" }],
+        "stack": [{ "action": "check", "selector": "[data-maction=\"undo\"]" }]
+      }
+    },
+    {
+      "id": "resign",
+      "label": "Đầu hàng",
+      "state": "game_local",
+      "paths": {
+        "desktop": [{ "action": "check", "selector": "[data-pact=\"local-resign\"]" }],
+        "side": [{ "action": "check", "selector": "[data-maction=\"local-resign\"]" }],
+        "stack": [
+          { "action": "click", "selector": "[data-maction=\"sheet\"]" },
+          { "action": "click", "selector": "[data-stab=\"options\"]" },
+          { "action": "check", "selector": "[data-action=\"local-resign\"]" }
+        ]
+      }
+    },
+    {
+      "id": "flip",
+      "label": "Xoay bàn",
+      "state": "game_local",
+      "paths": {
+        "desktop": [
+          { "action": "click", "selector": "[data-testid=\"panel-menu-btn\"]" },
+          { "action": "check", "selector": "[data-mitem=\"flip\"]" }
+        ],
+        "side": [{ "action": "check", "selector": "[data-maction=\"flip\"]" }],
+        "stack": [{ "action": "check", "selector": "[data-maction=\"flip\"]" }]
+      }
+    },
+    {
+      "id": "notation_toggle",
+      "label": "Ghi nước đi",
+      "state": "game_local",
+      "paths": {
+        "desktop": [
+          { "action": "click", "selector": "[data-testid=\"panel-menu-btn\"]" },
+          { "action": "check", "selector": "[data-mitem=\"notation\"]" }
+        ],
+        "side": [
+          { "action": "click", "selector": "[data-nav=\"settings\"]" },
+          { "action": "check", "selector": "[data-testid=\"set-notation-toggle\"]" }
+        ],
+        "stack": [
+          { "action": "click", "selector": "[data-nav=\"settings\"]" },
+          { "action": "check", "selector": "[data-testid=\"set-notation-toggle\"]" }
+        ]
+      }
+    },
+    {
+      "id": "save_export",
+      "label": "Lưu / Xuất",
+      "state": "game_local",
+      "paths": {
+        "desktop": [
+          { "action": "click", "selector": "[data-testid=\"panel-menu-btn\"]" },
+          { "action": "check", "selector": "[data-mitem=\"export\"]" }
+        ],
+        "side": [{ "action": "check", "selector": "[data-testid=\"top-save-btn\"]" }],
+        "stack": [{ "action": "check", "selector": "[data-testid=\"top-save-btn\"]" }]
+      }
+    },
+    {
+      "id": "analysis_open",
+      "label": "Phân tích",
+      "state": "game_local",
+      "paths": {
+        "desktop": [{ "action": "check", "selector": "[data-testid=\"panel-analyze-btn\"]" }],
+        "side": [{ "action": "check", "selector": "[data-maction=\"analyze\"]" }],
+        "stack": [{ "action": "check", "selector": "[data-maction=\"analyze\"]" }]
+      }
+    },
+    {
+      "id": "deeper_open",
+      "label": "Tính sâu hơn",
+      "state": "analysis_analysed",
+      "paths": {
+        "desktop": [{ "action": "check", "selector": "[data-testid=\"an-deeper-btn\"]" }],
+        "side": [{ "action": "check", "selector": "[data-testid=\"an-deeper-btn\"]" }],
+        "stack": [{ "action": "check", "selector": "[data-testid=\"an-deeper-btn\"]" }]
+      }
+    },
+    {
+      "id": "analysis_settings",
+      "label": "Cài đặt phân tích",
+      "state": "analysis_analysed",
+      "paths": {
+        "desktop": [
+          { "action": "click", "selector": "[data-an=\"more\"]" },
+          { "action": "check", "selector": "[data-an-act=\"settings\"]" }
+        ],
+        "side": [
+          { "action": "click", "selector": "[data-an=\"more\"]" },
+          { "action": "check", "selector": "[data-an-act=\"settings\"]" }
+        ],
+        "stack": [
+          { "action": "click", "selector": "[data-an=\"more\"]" },
+          { "action": "check", "selector": "[data-an-act=\"settings\"]" }
+        ]
+      }
+    }
+  ]
+}

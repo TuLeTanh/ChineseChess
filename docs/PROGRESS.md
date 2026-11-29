@@ -319,3 +319,45 @@
     - `verify_panel.py`, `verify_analysis.py`, `verify.py`, `verify_jieqi.py`, `verify_saves.py`, `verify_fx.py`, `verify_engine.py`, `verify_races.py`, `verify_sound.py`, `verify_voice.py`, `verify_security.py`: **ALL PASS**.
     - `verify_mobile_all.py`: **35/35 PASS** (Chromium `M8 max_diff_pct=0.693% <= 1.5%`, WebKit `M8=0.0%`, `T1–T14`, `WK_T1`, `WK_T10`).
   - **Visual Rubric Scores (1–5)**: **R1=5, R2=5, R3=5, R4=5, R5=5** (all >= 4).
+
+## UI Redesign — Analysis Panel v2 + Deeper-Look + Pentagon Chart + "Thiên tài" (`feat/analysis-panel-v2`)
+
+- **Git Preflight & Phase A**:
+  - Branched from `origin/feat/traditional-notation` (`294caef`, since `main` did not yet contain `js/notation/traditional.js`).
+  - Mapped every analysis panel & dialog element and affected legacy test selectors into `docs/ANALYSIS_PANEL_V2.md`; captured 9 baseline screenshots into `preview/ap2_before/`.
+- **Phase B (Test System First — RED Baseline, `51e799e`)**:
+  - Created `tests/analysis/analysis_v2.test.js` (U1–U7) and `tools/verify_analysis_v2.py` (A1–A14). Confirmed RED baseline (unit tests failed on missing exports; Playwright failed 9/11 checks, incl. 7 overflowing viewports in A2).
+- **Phase C (Implementation, C1–C8)**:
+  - **C1 (`ed9e737`)**: Added `brilliant` (`!!`, `Thiên tài`, `#2DD4BF`) sacrifice classifier, `pentagonBucket`, `pentagonData`, `verdictView` (zero `M3`/`#` tokens), `upgradeAnalysisRecord` (`CLASSIFIER_VERSION = 2`, 0 engine calls), `js/analysis/deeperLook.js` (prefix-reusing cache, PV extension, `XiangqiRules` validation), `settings.analysis`, and theme class tokens in `js/theme.js`.
+  - **C2 (`ce329a1`)**: Added Settings → `Phân tích` tab (`js/ui/settingsModal.js`) and CSS theme variable bindings (`js/main.js`).
+  - **C3–C7 (`645cd7e`)**: Built `js/ui/radarChart.js` (pure-SVG 5-axis pentagon, Red solid + circle / Black dashed + diamond, 44 px hit targets, `aria-live`, `sr-only` table), `js/ui/deeperView.js` (`N=1..5` picker, trajectory, single muted move line, numbered arrows, 700 ms/ply non-destructive playback), redesigned `js/ui/analysisView.js` (compact no-scroll panel, `Cài đặt phân tích` dialog with highlighted preset state, `[` / `]` mistake jump), landscape 2-column CSS, and shared `.no-scrollbar` / thin scrollbar utilities (`css/style.css`).
+  - **C8**: Updated `docs/ANALYSIS.md`, `docs/ANALYSIS_PANEL_V2.md`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`, and 4 optimized screenshots (`<= 400 KB`): `analysis_v2_desktop.png` (`106.4 KB`), `analysis_v2_deeper.png` (`101.8 KB`), `analysis_v2_mobile.png` (`45.7 KB`), `analysis_v2_dialog.png` (`369.6 KB`).
+- **Phase D (Verification & Visual Self-Eval — 2 Rounds)**:
+  - Fixed `Escape` propagation in `openSetupModal`, graph dot Y-clamping (`[4, H-4]`), Windows `ThreadingHTTPServer` `request_queue_size = 128` in `tools/server.py`, and `.analysis-panel [hidden] { display: none !important; }` caught in Visual Eval Round 1.
+  - **All gates GREEN with 0 console errors/warnings**:
+    - `node --test`: **63/63 PASS** (incl. U1–U7 `7/7` and `tests/online/server.test.js` `7/7`).
+    - `verify_analysis_v2.py`: **12/12 PASS** (A1–A10, all 13 desktop/phone/tablet/landscape sizes zero-scroll, Pikafish `t1=828 ms` / `t5=1547 ms <= 4000 ms`, JS fallback `t5=234 ms <= 6000 ms`, `console_errors=0`).
+    - `verify_dialogs.py`: Chromium **147/147 PASS** (17 dialogs incl. `settings_analysis`), WebKit **66/66 PASS**.
+    - `verify_panel.py`, `verify_notation.py`, `verify_analysis.py`, `verify.py`, `verify_jieqi.py`, `verify_saves.py`, `verify_fx.py`, `verify_engine.py`, `verify_races.py`, `verify_sound.py`, `verify_voice.py`, `verify_security.py`: **ALL PASS**.
+    - `verify_mobile_all.py`: **PASS** (Chromium `M8 max_diff_pct=0.617% <= 1.5%`, WebKit `M8=0.0%`).
+  - **Visual Rubric Scores (1–5)**:
+    - Round 1: R1=2, R2=5, R3=4, R4=2, R5=3, R6=5, R7=2 (caught `[hidden]` CSS override bug).
+    - Round 2 (Final): **R1=5, R2=5, R3=5, R4=5, R5=5, R6=5, R7=5** (all >= 4).
+
+
+## Layout Matrix, Deeper-Look Persistence & Polish (`feat/layout-matrix`)
+
+- **Git Preflight & Phase A/B (`3e78518`)**:
+  - Branched from local `feat/analysis-panel-v2` (`57f7d6f`, since `main` did not yet contain `js/ui/radarChart.js`).
+  - Audited all 33 features across `desktop | side | stack` in `docs/LAYOUT_MATRIX.md`, created 62-device `tests/layout/devices.json`, `tests/layout/featureMap.json`, legal fixtures `planted_10ply.json` & `long_72ply.json`, unit tests `tests/layout/layoutMath.test.js` (B3.1–B3.5), and verification suites (`verify_layout_matrix.py`, `verify_resize_sweep.py`, `verify_feature_flows.py`, `verify_deeper_persist.py`, `make_contact_sheet.py`). Recorded RED baseline in `docs/LAYOUT_SCOREBOARD.md`.
+- **Phase C (Implementation & Polish)**:
+  - **C1 (`90b5b57`)**: Persistent deeper arrows (`settings.analysis.deeper`, panel-owned `_deeperPersistent` keyed by FEN with 250 ms debounce and whole-game queue guard, `deeper-chip` + dismiss, `?test`-guarded fake engine, P1–P5 polish, `boardView.js` `data-node-id` & `deeper-arrows` layer).
+  - **C2–C3 (`0cbcf6b`, `f8fddc9`)**: `computeTier` (`sm|md|lg|xl`), `sheetHeights`, non-modal `analysis` sheet + 72 px `peek` bar, `md-stack` 2-col analysis & 640 px controls bar, `local-resign` in `stack` sheet & `side` bar, modal `half` height fix for `T8`, and `.game-shell[data-layout="desktop"] { min-height: 0 }` for short desktop windows (`1280×600`, `960×600`, `150% zoom`).
+  - **C4**: Generated 5 curated screenshots in `docs/screenshots/` (`<= 400 KB` each: `layout_contact_phones.jpg` 90 KB, `layout_contact_tablets.jpg` 137 KB, `layout_contact_desktop_resized.jpg` 183 KB, `analysis_deeper_kept.png` 239 KB, `analysis_peek_mobile.png` 140 KB); updated `docs/LAYOUT_SCOREBOARD.md`, `docs/LAYOUT_MATRIX.md`, `docs/ANALYSIS_PANEL_V2.md`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`.
+- **Phase D (Full Gate Suite — 0 Console Errors)**:
+  - `node --test`: **68/68 PASS** (all 9 test files incl. `layoutMath.test.js` 5/5 & `server.test.js` 7/7; 1 slow PERFT4 skipped).
+  - `verify_layout_matrix.py --full --theme both` (Chromium, 62 devices × 2 themes, 190.3s): **100% PASS** (`L1=236/236`, `L2=118/118`, `L6=944/944`, `L7=118/118`, `L9=124/124`, `L12=48/48`, `console_errors=0`).
+  - `verify_layout_matrix.py --quick --browser webkit` (18 REP, 79.2s): **100% PASS** (`136/136` reachability, `console_errors=0`). Firefox binary absent on machine (skipped).
+  - `verify_deeper_persist.py` (10/10), `verify_resize_sweep.py` (`104` steps, `node_id_kept=True`, `max_recompute_ms=0.2 ms`), `verify_feature_flows.py --quick` (17/17): **ALL PASS**.
+  - `verify_analysis_v2.py` (12/12), `verify_panel.py`, `verify_notation.py`, `verify_analysis.py`, `verify_dialogs.py` (Chromium `147/147` + WebKit `66/66`), `verify_mobile_all.py` (`M8=0.686% <= 1.5%`, `T1..T14`, `WK_T1`, `WK_T10`), `verify_jieqi.py`, `verify_saves.py`, `verify_sound.py`, `verify_security.py`: **ALL PASS**.
+  - **Visual Rubric (R1–R6)**: all 5 layout groups scored **5/5**.

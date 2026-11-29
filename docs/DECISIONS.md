@@ -54,3 +54,20 @@
   - **Container-Query Width Cutoff (`112 px`)**: `.move-chip` uses `container-type: inline-size` with `@container (min-width: 112px)` to render full form (`Pháo 2 bình 5`) when wide and short form (`Pháo 2=5`) when narrow, with `title` always showing the alternate form (`h2e2`) and `aria-label` speaking natural Vietnamese (`"Pháo, cột 2, bình 5"`).
   - **Desktop M8 Preserved Without Re-baseline**: Default notation change kept desktop M8 pixel diff at `0.693%` (`<= 1.5%`) on Chromium and `0.0%` on WebKit, so no M8 baseline reset was required.
   - **Jieqi No-Peeking Guarantee**: Covered pieces always use their public fake role (starting square) in traditional notation, verified byte-identical across 20 secret shuffles.
+
+- **Analysis Panel v2 (`feat/analysis-panel-v2`)**:
+  - **Base Branch**: Branched from `origin/feat/traditional-notation` (`294caef`) because `main` did not yet contain `js/notation/traditional.js` (PR merge order: `feat/traditional-notation` first, then `feat/analysis-panel-v2`).
+  - **No-Scroll Compact Budget & Landscape 2-Column**: Replaced the multi-line PV chip card, accuracy rings, and top-mistakes list with a unified Top Card (Verdict + Quality + `Tính sâu hơn ›`), a Chart Card (48 px graph + pure-SVG 5-axis Pentagon radar chart + accuracy legend), and a dedicated `DeeperView` sub-view (`N=1..5`). Added `.analysis-panel [hidden] { display: none !important; }` so flex containers never override the HTML `hidden` attribute.
+  - **Pure Classify-on-Load (`CLASSIFIER_VERSION = 2`)**: Kept IndexedDB schema at `v2`; older saved analyses recompute `brilliant` ("Thiên tài") and pentagon buckets synchronously from stored `positions` on load with 0 engine calls.
+  - **Vietnamese Score Formatting (Zero `M3`/`#` Tokens)**: `verdictView()` and `formatEvalScore()` emit Vietnamese strings (`Đỏ +1.8`, `Đen +2.4`, `Cân bằng`, `Chiếu bí sau N nước`, `Chiếu bí`; compact bar chip `+1.8`, `Bí 3`, `Bí`).
+  - **Windows Local Server Backlog (`request_queue_size = 128`)**: Subclassed `ThreadingHTTPServer` in `tools/server.py` to raise TCP listen backlog from Python's default `5` to `128`, eliminating transient `ERR_CONNECTION_REFUSED` during parallel ES module loads on Windows.
+  - **Desktop M8 Preserved Without Re-baseline**: Desktop board-area M8 diff measured `0.617% <= 1.5%` on Chromium and `0.0%` on WebKit (no M8 re-baseline needed).
+
+
+- **Layout Matrix & Deeper-Look Persistence (`feat/layout-matrix`)**:
+  - **Branched from local `feat/analysis-panel-v2` (`57f7d6f`)**: `main` did not yet contain `js/ui/radarChart.js`.
+  - **Additive `settings.analysis.deeper` without schema bump**: kept `v: 2` and added `{ n: 1..5, show: boolean }` with tolerant clamping; updated `U7` in `tests/analysis/analysis_v2.test.js` accordingly.
+  - **`side`-layout Resign control**: in `side` layout the side panel is docked (no bottom sheet), so replaced the unused `sheet` button in `.mobile-controls-bar` with `local-resign` (`Đầu hàng`) in local mode, ensuring 1-tap resign reachability across all `side` devices (`L6` 944/944).
+  - **Modal vs Non-Modal Phone Sheet Heights**: `BottomSheet._getHeights()` caps `half` below `boardBottom` only on the non-modal `analysis` tab (`L12`), while modal tabs (`moves`/`options`/`pool`) keep `60%` viewport height so `.move-timeline` stays interactive (`T8 PASS`).
+  - **Short Desktop Window Board Height**: `.game-shell[data-layout="desktop"] { min-height: 0; }` overrides `.app-shell`'s legacy `680 px` minimum so `1280×600`, `960×600`, and `150%` browser zoom never clip the board vertically, while keeping `1600×900`/`1180×780` identical (`M8 = 0.686% <= 1.5%`).
+  - **Browser Coverage**: Chromium (`62` devices × `2` themes = `124` configs) and WebKit (`18` REP devices + `verify_dialogs.py` + `verify_mobile_all.py`) passed 100%; Playwright Firefox binary is not installed on this machine (`firefox-1538/firefox/firefox.exe` absent), so Firefox was skipped with explicit note.

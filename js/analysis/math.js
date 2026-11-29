@@ -3,18 +3,151 @@
  * All normalized scores & WDL are from RED's perspective (+ = Red better, - = Black better).
  */
 
+import { Board } from '../model/board.js';
+import { XiangqiRules } from '../rules.js';
+
 export const WIN_K = 150;
 export const MATE_CP = 10000;
+export const CLASSIFIER_VERSION = 2;
+
+const _rules = new XiangqiRules();
 
 export const MOVE_CLASSES = {
-  best: { id: 'best', label: 'Tốt nhất', symbol: '★', color: '#4CAF50' },
+  brilliant: { id: 'brilliant', label: 'Thiên tài', symbol: '!!', color: '#2DD4BF' },
+  best: { id: 'best', label: 'Tốt nhất', symbol: '★', color: '#4ADE80' },
   only_move: { id: 'only_move', label: 'Nước duy nhất', symbol: '!', color: '#38BDF8' },
   good: { id: 'good', label: 'Tốt', symbol: '✓', color: '#86EFAC' },
   inaccuracy: { id: 'inaccuracy', label: 'Thiếu chính xác', symbol: '?!', color: '#FACC15' },
   mistake: { id: 'mistake', label: 'Sai lầm', symbol: '?', color: '#FB923C' },
   blunder: { id: 'blunder', label: 'Sai lầm nghiêm trọng', symbol: '??', color: '#F87171' },
-  missed_mate: { id: 'missed_mate', label: 'Bỏ lỡ chiếu bí', symbol: '??', color: '#EF4444' },
+  missed_mate: { id: 'missed_mate', label: 'Bỏ lỡ chiếu bí', symbol: '??', color: '#F87171' },
 };
+
+export const PENTAGON_AXES = [
+  { id: 'genius', label: 'Thiên tài', lines: ['Thiên tài'], color: '#2DD4BF' },
+  { id: 'best', label: 'Tốt nhất', lines: ['Tốt nhất'], color: '#4ADE80' },
+  { id: 'good', label: 'Tốt', lines: ['Tốt'], color: '#86EFAC' },
+  { id: 'mistake', label: 'Sai lầm', lines: ['Sai lầm'], color: '#FB923C' },
+  { id: 'blunder', label: 'Sai lầm nặng', lines: ['Sai lầm', 'nặng'], color: '#F87171' },
+];
+
+/**
+ * Map a move class to one of the 5 pentagon radar buckets (U1).
+ * @param {string} cls
+ * @returns {'genius'|'best'|'good'|'mistake'|'blunder'}
+ */
+export function pentagonBucket(cls) {
+  if (cls === 'brilliant') return 'genius';
+  if (cls === 'best' || cls === 'only_move') return 'best';
+  if (cls === 'good') return 'good';
+  if (cls === 'inaccuracy' || cls === 'mistake') return 'mistake';
+  return 'blunder';
+}
+
+/**
+ * Compute per-side counts, percentage shares, and unified axisMax for the 5-axis radar chart (U2).
+ * Accepts either an array of moveAnnotations or a summary object with `.counts`.
+ * @param {Array<{ side: 'red'|'black', cls: string }> | { counts?: { red?: any, black?: any } }} input
+ */
+export function pentagonData(input) {
+  const emptyCounts = () => ({ genius: 0, best: 0, good: 0, mistake: 0, blunder: 0 });
+  const redC = emptyCounts();
+  const blackC = emptyCounts();
+
+  if (Array.isArray(input)) {
+    for (const m of input) {
+      if (!m || !m.cls) continue;
+      const b = pentagonBucket(m.cls);
+      if (m.side === 'red') redC[b]++;
+      else if (m.side === 'black') blackC[b]++;
+    }
+  } else if (input && input.counts) {
+    for (const [side, target] of [['red', redC], ['black', blackC]]) {
+      const src = input.counts[side] || {};
+      for (const [cls, n] of Object.entries(src)) {
+        const count = Math.max(0, Number(n) || 0);
+        if (count > 0) target[pentagonBucket(cls)] += count;
+      }
+    }
+  }
+
+  const sumCounts = (c) => c.genius + c.best + c.good + c.mistake + c.blunder;
+  const redTotal = sumCounts(redC);
+  const blackTotal = sumCounts(blackC);
+  const toShares = (c, tot) => {
+    const out = {};
+    for (const ax of PENTAGON_AXES) {
+      out[ax.id] = tot > 0 ? Math.round((c[ax.id] / tot) * 100) : 0;
+    }
+    return out;
+  };
+  const redShares = toShares(redC, redTotal);
+  const blackShares = toShares(blackC, blackTotal);
+
+  let maxShare = 0;
+  for (const ax of PENTAGON_AXES) {
+    if (redTotal > 0) maxShare = Math.max(maxShare, redShares[ax.id]);
+    if (blackTotal > 0) maxShare = Math.max(maxShare, blackShares[ax.id]);
+  }
+  const axisMax = Math.max(20, Math.min(100, Math.ceil(maxShare / 10) * 10));
+
+  return {
+    empty: redTotal === 0 && blackTotal === 0,
+    hasRed: redTotal > 0,
+    hasBlack: blackTotal > 0,
+    axisMax,
+    axes: PENTAGON_AXES.map((a) => a.id),
+    red: { total: redTotal, counts: redC, shares: redShares },
+    black: { total: blackTotal, counts: blackC, shares: blackShares },
+  };
+}
+
+/**
+ * Format verdict view model from Red's win% and Red-perspective score (U5).
+ * Never emits "M3", "-M4", "#" or "-#".
+ */
+export function verdictView(winPct, scoreRed, mateOverride = undefined) {
+  const wp = Number.isFinite(winPct) ? Math.max(0, Math.min(100, winPct)) : 50;
+  const redPct = Math.round(wp);
+  const blackPct = 100 - redPct;
+
+  let band;
+  if (wp >= 75) band = { id: 'red_winning', label: 'Đỏ lợi thế lớn', side: 'red' };
+  else if (wp >= 58) band = { id: 'red_better', label: 'Đỏ hơi hơn', side: 'red' };
+  else if (wp >= 42) band = { id: 'equal', label: 'Cân bằng', side: 'equal' };
+  else if (wp >= 25) band = { id: 'black_better', label: 'Đen hơi hơn', side: 'black' };
+  else band = { id: 'black_winning', label: 'Đen lợi thế lớn', side: 'black' };
+
+  const mate = typeof mateOverride === 'number' ? mateOverride : scoreRed?.mate;
+  let scoreText = 'Cân bằng';
+  let compactScore = '0.0';
+
+  if (typeof mate === 'number') {
+    if (mate === 0) {
+      scoreText = 'Chiếu bí';
+      compactScore = 'Bí';
+    } else {
+      const n = Math.abs(mate);
+      scoreText = `Chiếu bí sau ${n} nước`;
+      compactScore = `Bí ${n}`;
+    }
+  } else {
+    const cp = Number(scoreRed?.cp) || 0;
+    const pawns = cp / 100;
+    if (Math.abs(pawns) < 0.05) {
+      scoreText = 'Cân bằng';
+      compactScore = '0.0';
+    } else if (pawns > 0) {
+      scoreText = `Đỏ +${pawns.toFixed(1)}`;
+      compactScore = `+${pawns.toFixed(1)}`;
+    } else {
+      scoreText = `Đen +${Math.abs(pawns).toFixed(1)}`;
+      compactScore = `-${Math.abs(pawns).toFixed(1)}`;
+    }
+  }
+
+  return { band, redPct, blackPct, scoreText, compactScore };
+}
 
 /**
  * Convert an engine score (from sideToMove's perspective) to Red's perspective.
@@ -190,23 +323,113 @@ export function classifyMove(params) {
   };
 }
 
+const MATERIAL_VALUE = {
+  general: 0,
+  advisor: 200,
+  elephant: 200,
+  horse: 400,
+  chariot: 900,
+  cannon: 450,
+  soldier: 100,
+};
+
+function materialForSide(board, side) {
+  let sum = 0;
+  for (let y = 0; y < 10; y++) {
+    for (let x = 0; x < 9; x++) {
+      const p = board.at({ x, y });
+      if (!p) continue;
+      let val = MATERIAL_VALUE[p.kind] || 0;
+      if (p.kind === 'soldier') {
+        const crossed = p.side === 'red' ? y <= 4 : y >= 5;
+        if (crossed) val = 200;
+      }
+      sum += p.side === side ? val : -val;
+    }
+  }
+  return sum;
+}
+
+function tryApplyIccsLegal(board, iccs) {
+  const m = parseIccsMove(iccs);
+  if (!m) return null;
+  const p = board.at(m.from);
+  if (!p || p.side !== board.sideToMove) return null;
+  const legal = _rules.legalMoves(board, m.from);
+  if (!legal.some((sq) => sq.x === m.to.x && sq.y === m.to.y)) return null;
+  const captured = board.at(m.to);
+  board.applyMove(m.from, m.to);
+  return { piece: p, captured };
+}
+
+function isBrilliantSacrifice({ boardBefore, playedMove, afterPos, beforePos, moverSide, ann }) {
+  // (a) near best: loss <= 2 win-percent points
+  if ((ann.winDrop || 0) > 2) return false;
+  // (b) mover win% BEFORE <= 85 and AFTER >= 45
+  if ((ann.winBefore || 0) > 85 || (ann.winAfter || 0) < 45) return false;
+  // (d) not already classified as mistake/blunder/missed_mate/inaccuracy
+  if (ann.cls === 'inaccuracy' || ann.cls === 'mistake' || ann.cls === 'blunder' || ann.cls === 'missed_mate') {
+    return false;
+  }
+  if (!boardBefore) return false;
+
+  const afterPv = afterPos?.lines?.[0]?.pv;
+  const replyMove = (Array.isArray(afterPv) && afterPv[0]) || afterPos?.bestmove || null;
+  const followMove = (Array.isArray(afterPv) && afterPv[1]) || null;
+  if (!replyMove) return false;
+
+  let sim;
+  try {
+    sim = Board.fromFen(boardBefore.toFen());
+  } catch {
+    return false;
+  }
+
+  const matBefore = materialForSide(sim, moverSide);
+  const step1 = tryApplyIccsLegal(sim, playedMove);
+  if (!step1) return false;
+
+  // Opponent's best reply MUST capture one of mover's pieces
+  const step2 = tryApplyIccsLegal(sim, replyMove);
+  if (!step2 || !step2.captured || step2.captured.side !== moverSide) return false;
+
+  // Optional 3rd ply: mover's follow-up PV move (if present and legal)
+  if (followMove) {
+    tryApplyIccsLegal(sim, followMove);
+  }
+
+  const matAfter = materialForSide(sim, moverSide);
+  return matAfter - matBefore <= -200;
+}
+
 /**
  * Build full move classifications and summary from normalized Red-perspective positions (0..N)
  * and ICCS move strings (length N).
  * @param {Array<{ ply: number, bestmove?: string|null, scoreRed: { cp?: number, mate?: number }, wdlRed?: [number,number,number]|null, depth?: number, lines?: any[] }>} positions
  * @param {string[]} moves
  * @param {'red'|'black'} [startSide='red']
+ * @param {{ startFen?: string, variant?: 'xiangqi'|'jieqi' }} [opts]
  */
-export function buildAnalysisReport(positions, moves, startSide = 'red') {
+export function buildAnalysisReport(positions, moves, startSide = 'red', opts = {}) {
   const posByPly = new Map();
   for (const p of positions) {
     if (p && typeof p.ply === 'number') posByPly.set(p.ply, p);
   }
 
+  const isJieqi = opts?.variant === 'jieqi';
+  let replayBoard = null;
+  if (!isJieqi && opts?.startFen) {
+    try {
+      replayBoard = Board.fromFen(opts.startFen);
+    } catch {
+      replayBoard = null;
+    }
+  }
+
   const moveAnnotations = [];
   const counts = {
-    red: { best: 0, only_move: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0, missed_mate: 0 },
-    black: { best: 0, only_move: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0, missed_mate: 0 },
+    red: { brilliant: 0, best: 0, only_move: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0, missed_mate: 0 },
+    black: { brilliant: 0, best: 0, only_move: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0, missed_mate: 0 },
   };
   const accList = { red: [], black: [] };
   const mistakes = [];
@@ -216,51 +439,107 @@ export function buildAnalysisReport(positions, moves, startSide = 'red') {
     const moverSide = (i % 2 === 0) ? startSide : (startSide === 'red' ? 'black' : 'red');
     const before = posByPly.get(i);
     const after = posByPly.get(ply);
-    if (!before || !after) continue;
 
-    const line2 = Array.isArray(before.lines) && before.lines.length >= 2 ? before.lines[1] : null;
-    const ann = classifyMove({
-      ply,
-      playedMove: moves[i],
-      bestMove: before.bestmove || before.lines?.[0]?.move || null,
-      secondBestScoreRed: line2 ? line2.scoreRed : null,
-      secondBestWdlRed: line2 ? line2.wdlRed : null,
-      beforeScoreRed: before.scoreRed,
-      beforeWdlRed: before.wdlRed,
-      afterScoreRed: after.scoreRed,
-      afterWdlRed: after.wdlRed,
-      moverSide,
-    });
+    if (before && after) {
+      const line2 = Array.isArray(before.lines) && before.lines.length >= 2 ? before.lines[1] : null;
+      let ann = classifyMove({
+        ply,
+        playedMove: moves[i],
+        bestMove: before.bestmove || before.lines?.[0]?.move || null,
+        secondBestScoreRed: line2 ? line2.scoreRed : null,
+        secondBestWdlRed: line2 ? line2.wdlRed : null,
+        beforeScoreRed: before.scoreRed,
+        beforeWdlRed: before.wdlRed,
+        afterScoreRed: after.scoreRed,
+        afterWdlRed: after.wdlRed,
+        moverSide,
+      });
 
-    const entry = {
-      ply,
-      move: moves[i],
-      side: moverSide,
-      bestMove: before.bestmove || before.lines?.[0]?.move || null,
-      ...ann,
-    };
-    moveAnnotations.push(entry);
-    counts[moverSide][ann.cls] = (counts[moverSide][ann.cls] || 0) + 1;
-    accList[moverSide].push(ann.accuracy);
+      if (
+        !isJieqi &&
+        replayBoard &&
+        isBrilliantSacrifice({
+          boardBefore: replayBoard,
+          playedMove: moves[i],
+          afterPos: after,
+          beforePos: before,
+          moverSide,
+          ann,
+        })
+      ) {
+        const meta = MOVE_CLASSES.brilliant;
+        ann = { ...ann, cls: 'brilliant', label: meta.label, symbol: meta.symbol, color: meta.color };
+      }
 
-    if (ann.cls === 'inaccuracy' || ann.cls === 'mistake' || ann.cls === 'blunder' || ann.cls === 'missed_mate') {
-      mistakes.push(entry);
+      const entry = {
+        ply,
+        move: moves[i],
+        side: moverSide,
+        bestMove: before.bestmove || before.lines?.[0]?.move || null,
+        ...ann,
+      };
+      moveAnnotations.push(entry);
+      counts[moverSide][ann.cls] = (counts[moverSide][ann.cls] || 0) + 1;
+      accList[moverSide].push(ann.accuracy);
+
+      if (ann.cls === 'inaccuracy' || ann.cls === 'mistake' || ann.cls === 'blunder' || ann.cls === 'missed_mate') {
+        mistakes.push(entry);
+      }
+    }
+
+    if (replayBoard) {
+      const m = parseIccsMove(moves[i]);
+      if (m) {
+        try {
+          replayBoard.applyMove(m.from, m.to);
+        } catch {
+          replayBoard = null;
+        }
+      } else {
+        replayBoard = null;
+      }
     }
   }
 
   const avg = (arr) => (arr.length === 0 ? null : Number((arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1)));
   mistakes.sort((a, b) => b.winDrop - a.winDrop);
+  const pentagon = pentagonData(moveAnnotations);
 
   return {
     moveAnnotations,
     summary: {
+      classifierVersion: CLASSIFIER_VERSION,
       redAccuracy: avg(accList.red),
       blackAccuracy: avg(accList.black),
       counts,
+      pentagon,
       topMistakes: mistakes.slice(0, 3),
       analyzedPlies: posByPly.size,
       totalPlies: moves.length + 1,
       incomplete: posByPly.size < moves.length + 1,
+    },
+  };
+}
+
+/**
+ * Recompute classifications (incl. brilliant & pentagon) from stored raw positions on load (U4).
+ * Purely synchronous — makes ZERO engine calls.
+ */
+export function upgradeAnalysisRecord(record) {
+  if (!record || !Array.isArray(record.positions) || !Array.isArray(record.moves)) {
+    return record;
+  }
+  const startSide = /\s+b(\s|$)/.test(record.startFen || '') ? 'black' : 'red';
+  const report = buildAnalysisReport(record.positions, record.moves, startSide, {
+    startFen: record.startFen,
+    variant: record.variant || 'xiangqi',
+  });
+  return {
+    ...record,
+    moveAnnotations: report.moveAnnotations,
+    summary: {
+      ...report.summary,
+      incomplete: Boolean(record.summary?.incomplete || report.summary.incomplete),
     },
   };
 }
@@ -294,20 +573,11 @@ export function gameFingerprint(startFen, moves) {
 }
 
 /**
- * Format Red-perspective score for display in eval bar / graph / best-move card.
+ * Format Red-perspective score for compact display in eval bar (never emits M3/# tokens).
  * @param {{ cp?: number, mate?: number, winner?: 'red'|'black' } | null | undefined} scoreRed
  */
 export function formatEvalScore(scoreRed) {
-  if (!scoreRed) return '0.0';
-  if (typeof scoreRed.mate === 'number') {
-    if (scoreRed.mate === 0 && scoreRed.winner) return scoreRed.winner === 'red' ? '+#' : '-#';
-    if (scoreRed.mate > 0) return `+M${scoreRed.mate}`;
-    if (scoreRed.mate < 0) return `-M${Math.abs(scoreRed.mate)}`;
-    return '0.0';
-  }
-  const pawns = (Number(scoreRed.cp) || 0) / 100;
-  if (Math.abs(pawns) < 0.05) return '0.0';
-  return `${pawns > 0 ? '+' : ''}${pawns.toFixed(1)}`;
+  return verdictView(50, scoreRed).compactScore;
 }
 
 const ICCS_FILES = 'abcdefghi';

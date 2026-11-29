@@ -124,7 +124,10 @@ export function runGameAnalysis(opts) {
   };
 
   const buildSnapshot = (incomplete) => {
-    const report = buildAnalysisReport(state.positions, moves, startSide);
+    const report = buildAnalysisReport(state.positions, moves, startSide, {
+      startFen,
+      variant: 'xiangqi',
+    });
     const key = analysisKey(startFen, moves, presetCfg.id, state.engineKind);
     return {
       key,

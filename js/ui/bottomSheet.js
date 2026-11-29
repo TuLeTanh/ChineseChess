@@ -6,12 +6,14 @@
  * and tabs ("Nước đi | Quân úp | Tùy chọn") reusing the existing DOM nodes.
  */
 
+import { sheetHeights } from './touchMath.js';
+
 export class BottomSheet {
   /**
    * @param {{
    *   sheetEl: HTMLElement,
    *   hostContainer: HTMLElement,
-   *   onStateChange?: (state: 'closed'|'half'|'full') => void,
+   *   onStateChange?: (state: 'closed'|'peek'|'half'|'full') => void,
    * }} opts
    */
   constructor(opts) {
@@ -20,6 +22,7 @@ export class BottomSheet {
     this.onStateChange = opts.onStateChange || (() => {});
 
     this.state = 'closed';
+    this.activeTab = 'moves';
     this.enabled = false;
     this._opener = null;
     this._drag = null;
@@ -45,7 +48,12 @@ export class BottomSheet {
       if (ev.key === 'Escape') {
         ev.preventDefault();
         ev.stopPropagation();
-        this.close();
+        if (this.activeTab === 'analysis' && (this.state === 'full' || this.state === 'half')) {
+          this.state = 'peek';
+          this._applyState(true);
+        } else {
+          this.close();
+        }
       }
     };
     this._onHandleDown = this._onHandleDown.bind(this);
@@ -75,6 +83,7 @@ export class BottomSheet {
 
   selectTab(tabId) {
     if (!this.sheetEl) return;
+    this.activeTab = tabId;
     for (const btn of this.sheetEl.querySelectorAll('.sheet-tab')) {
       const active = btn.dataset.stab === tabId;
       btn.classList.toggle('is-active', active);
@@ -83,12 +92,13 @@ export class BottomSheet {
     for (const pane of this.sheetEl.querySelectorAll('.sheet-pane')) {
       pane.classList.toggle('is-active', pane.dataset.spane === tabId);
     }
+    this._applyState(false);
   }
 
   open(targetState = 'half', opener = null) {
     if (!this.enabled) return;
     this._opener = opener || document.activeElement;
-    this.state = targetState === 'full' ? 'full' : 'half';
+    this.state = ['full', 'half', 'peek'].includes(targetState) ? targetState : 'half';
     this._applyState(true);
     if (this.handleEl && typeof this.handleEl.focus === 'function') {
       try {
@@ -120,15 +130,19 @@ export class BottomSheet {
 
   _getHeights() {
     const vh = Math.max(320, window.innerHeight || 640);
-    const fullH = Math.round(vh * 0.92 - 44);
-    const halfH = Math.round(vh * 0.60);
-    return { vh, fullH, halfH };
+    const isAnalysis = this.activeTab === 'analysis';
+    const svg = isAnalysis ? document.querySelector('svg.board-svg') : null;
+    const boardBottom = svg ? svg.getBoundingClientRect().bottom : 0;
+    const desired = isAnalysis ? 260 : Math.round(vh * 0.6);
+    const h = sheetHeights('stack', 'sm', desired, vh, boardBottom);
+    return { vh, fullH: h.full, halfH: h.half, peekH: h.peek };
   }
 
   _translateForState(st) {
-    const { fullH, halfH } = this._getHeights();
+    const { fullH, halfH, peekH } = this._getHeights();
     if (st === 'full') return 0;
     if (st === 'half') return Math.max(0, fullH - halfH);
+    if (st === 'peek') return Math.max(0, fullH - peekH);
     return fullH + 40;
   }
 
@@ -136,6 +150,8 @@ export class BottomSheet {
     if (!this.sheetEl) return;
     this.sheetEl.dataset.state = this.state;
     this.sheetEl.classList.remove('is-dragging');
+    const isAnalysisTab = this.activeTab === 'analysis';
+    this.sheetEl.setAttribute('aria-modal', isAnalysisTab ? 'false' : 'true');
     if (!this.enabled) {
       this.sheetEl.style.transform = '';
       this.backdropEl.hidden = true;
@@ -144,7 +160,8 @@ export class BottomSheet {
     }
     const ty = this._translateForState(this.state);
     this.sheetEl.style.transform = `translate3d(0, ${ty}px, 0)`;
-    this.backdropEl.hidden = this.state === 'closed';
+    // Non-modal analysis sheet: never show dim backdrop so board stays visible & interactive (L12)
+    this.backdropEl.hidden = this.state === 'closed' || isAnalysisTab;
     if (notify) this.onStateChange(this.state);
   }
 
@@ -190,20 +207,37 @@ export class BottomSheet {
     }
     this.sheetEl.classList.remove('is-dragging');
 
-    const { fullH, halfH } = this._getHeights();
+    const { fullH, halfH, peekH } = this._getHeights();
     const halfTy = Math.max(0, fullH - halfH);
+    const peekTy = Math.max(0, fullH - peekH);
     const closedTy = fullH + 40;
+
+    // Click tap on handle (< 6px drag): cycle peek -> half -> full -> peek (mouse/keyboard parity)
+    if (Math.abs(ev.clientY - d.startY) < 6) {
+      if (this.activeTab === 'analysis') {
+        this.state = this.state === 'peek' ? 'half' : this.state === 'half' ? 'full' : 'peek';
+      } else {
+        this.state = this.state === 'half' ? 'full' : 'half';
+      }
+      this._applyState(true);
+      return;
+    }
 
     // Velocity flick snap (> 0.45 px/ms)
     if (d.velY > 0.45) {
-      this.state = this.state === 'full' ? 'half' : 'closed';
+      if (this.state === 'full') this.state = 'half';
+      else if (this.state === 'half' && this.activeTab === 'analysis') this.state = 'peek';
+      else this.state = 'closed';
     } else if (d.velY < -0.45) {
-      this.state = this.state === 'closed' ? 'half' : 'full';
+      if (this.state === 'closed') this.state = this.activeTab === 'analysis' ? 'peek' : 'half';
+      else if (this.state === 'peek') this.state = 'half';
+      else this.state = 'full';
     } else {
       // Nearest snap point
       const dists = [
         ['full', Math.abs(d.curTy - 0)],
         ['half', Math.abs(d.curTy - halfTy)],
+        ...(this.activeTab === 'analysis' ? [['peek', Math.abs(d.curTy - peekTy)]] : []),
         ['closed', Math.abs(d.curTy - closedTy)],
       ];
       dists.sort((a, b) => a[1] - b[1]);

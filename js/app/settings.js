@@ -78,6 +78,14 @@ export function createDefaultSettings() {
       saveFinishedGames: true,
       autosaveInProgress: true,
     },
+    analysis: {
+      preset: 'chuan', // 'nhanh' | 'chuan' | 'sau'
+      arrows: true,
+      deeper: {
+        n: 1, // 1..5
+        show: false,
+      },
+    },
     online: {
       serverUrl: '',
     },
@@ -126,7 +134,7 @@ function safeRemove(key) {
   }
 }
 
-function normalizeSettings(raw) {
+export function normalizeSettings(raw) {
   const def = createDefaultSettings();
   if (!raw || typeof raw !== 'object') return def;
 
@@ -160,6 +168,17 @@ function normalizeSettings(raw) {
         typeof raw.storage?.saveFinishedGames === 'boolean' ? raw.storage.saveFinishedGames : true,
       autosaveInProgress:
         typeof raw.storage?.autosaveInProgress === 'boolean' ? raw.storage.autosaveInProgress : true,
+    },
+    analysis: {
+      preset: ['nhanh', 'chuan', 'sau'].includes(raw.analysis?.preset) ? raw.analysis.preset : 'chuan',
+      arrows: typeof raw.analysis?.arrows === 'boolean' ? raw.analysis.arrows : true,
+      deeper: {
+        n:
+          typeof raw.analysis?.deeper?.n === 'number' && Number.isFinite(raw.analysis.deeper.n)
+            ? Math.max(1, Math.min(5, Math.round(raw.analysis.deeper.n)))
+            : 1,
+        show: typeof raw.analysis?.deeper?.show === 'boolean' ? raw.analysis.deeper.show : false,
+      },
     },
     online: {
       serverUrl: isValidServerUrl(raw.online?.serverUrl) ? String(raw.online.serverUrl).trim() : '',

@@ -130,9 +130,10 @@ export class BottomSheet {
 
   _getHeights() {
     const vh = Math.max(320, window.innerHeight || 640);
-    const svg = document.querySelector('svg.board-svg');
-    const boardBottom = svg ? svg.getBoundingClientRect().bottom : Math.round(vh * 0.6);
-    const desired = this.activeTab === 'analysis' ? 260 : Math.round(vh * 0.6);
+    const isAnalysis = this.activeTab === 'analysis';
+    const svg = isAnalysis ? document.querySelector('svg.board-svg') : null;
+    const boardBottom = svg ? svg.getBoundingClientRect().bottom : 0;
+    const desired = isAnalysis ? 260 : Math.round(vh * 0.6);
     const h = sheetHeights('stack', 'sm', desired, vh, boardBottom);
     return { vh, fullH: h.full, halfH: h.half, peekH: h.peek };
   }

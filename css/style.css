@@ -6338,6 +6338,11 @@ body.mode-effects .board-stage {
   display: none;
 }
 
+/* C2: Allow short desktop windows (e.g. 1280x600, 960x600, 150% zoom) to shrink below 680px without clipping board */
+.game-shell[data-layout="desktop"] {
+  min-height: 0;
+}
+
 /* C2: md-stack tier (iPad portrait & split view >= 600px) */
 [data-layout="stack"] .side-panel:not(.is-analysis-open) .compact-panel-footer {
   display: flex;

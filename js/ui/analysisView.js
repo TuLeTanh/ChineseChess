@@ -21,10 +21,17 @@ import {
   probeAnalysisEngine,
   runGameAnalysis,
 } from '../analysis/analyzer.js';
+import {
+  deeperLook,
+  createDeeperLookCache,
+  isFakeEngineEnabled,
+  createFakeEngineAdapter,
+} from '../analysis/deeperLook.js';
 import { createLiveAnalysisScheduler } from '../app/panelPolicy.js';
 import { formatMoveWithParen } from './moveText.js';
 import { RadarChart } from './radarChart.js';
 import { DeeperView } from './deeperView.js';
+import { leakTracker } from '../app/router.js';
 
 const FILES = 'abcdefghi';
 
@@ -55,7 +62,7 @@ export class AnalysisPanel {
     this.isUnfinished = Boolean(opts.isUnfinished);
     this.isLiveLocal = Boolean(opts.isLiveLocal);
     this.getBoardState = opts.getBoardState || null;
-    this.onSelectPly = opts.onSelectPly || (() => {});
+    this.onSelectPly = opts.onSelectPly || (() => { });
     this.onTryMove = opts.onTryMove || null;
     this.onPreviewFen = opts.onPreviewFen || null;
     this.onClose = opts.onClose || null;
@@ -77,11 +84,18 @@ export class AnalysisPanel {
     this._scrubbing = false;
     this._engineBadgeText = 'Nội bộ (yếu hơn)';
     this._pikafishAvailable = false;
+    this._deeperCache = createDeeperLookCache(120);
+    this._deeperPersistent = null; // { fen, n, arrows }
+    this._deeperDebounceTimer = null;
+    this._deeperJobSignal = null;
+    this._deeperJobWorker = null;
+    this._deeperLoading = false;
+    this._deeperWaiting = false;
 
     this._liveScheduler = createLiveAnalysisScheduler({
       debounceMs: 250,
       runSearch: ({ fen, ply, sideToMove }) => this._runSinglePositionSearch(fen, ply, sideToMove),
-      onStart: () => {},
+      onStart: () => { },
       onResult: (posRes) => {
         if (!posRes || this.disposed) return;
         if (this.livePosData && this.livePosData.ply === posRes.ply - 1) {
@@ -126,14 +140,14 @@ export class AnalysisPanel {
 
     this._unsubSettings = this.ctx.settingsStore
       ? this.ctx.settingsStore.subscribe((st) => {
-          if (this.disposed) return;
-          this.setNotation(st.notation);
-          this._renderArrows(this.viewPly);
-          if (this.deeperView) {
-            this.deeperView.refreshArrows();
-            this.deeperView.refreshNotation();
-          }
-        })
+        if (this.disposed) return;
+        this.setNotation(st.notation);
+        this._renderArrows(this.viewPly);
+        if (this.deeperView) {
+          this.deeperView.refreshArrows();
+          this.deeperView.refreshNotation();
+        }
+      })
       : null;
 
     this._renderSkeleton();
@@ -150,7 +164,21 @@ export class AnalysisPanel {
     return {
       preset: s?.preset || 'chuan',
       arrows: s?.arrows !== false,
+      deeper: {
+        n: Math.max(1, Math.min(5, Number(s?.deeper?.n) || 1)),
+        show: Boolean(s?.deeper?.show),
+      },
     };
+  }
+
+  _updateDeeperSettings(patch) {
+    if (!this.ctx.settingsStore) return;
+    this.ctx.settingsStore.update((st) => {
+      if (!st.analysis) st.analysis = { preset: 'chuan', arrows: true, deeper: { n: 1, show: false } };
+      if (!st.analysis.deeper) st.analysis.deeper = { n: 1, show: false };
+      if (typeof patch.n === 'number') st.analysis.deeper.n = Math.max(1, Math.min(5, Math.round(patch.n)));
+      if (typeof patch.show === 'boolean') st.analysis.deeper.show = patch.show;
+    });
   }
 
   _defaultRunPreset() {
@@ -170,6 +198,11 @@ export class AnalysisPanel {
     this.root.className = 'analysis-panel';
     this.root.dataset.testid = 'analysis-panel';
     this.root.innerHTML = `
+      <div class="an-peek-bar" data-testid="an-peek-bar">
+        <span class="an-peek-verdict" data-testid="an-peek-verdict">Cân bằng</span>
+        <span class="an-peek-qual" data-testid="an-peek-qual"></span>
+      </div>
+
       <div class="an-sticky-header" data-testid="an-header">
         <button type="button" class="mini-seg-btn an-back-btn" data-testid="an-back-btn" title="Về bảng ván cờ (Esc)">← Về ván</button>
         <div class="an-title-group">
@@ -220,9 +253,13 @@ export class AnalysisPanel {
             <div class="an-quality" data-testid="an-quality" aria-live="polite"></div>
             <div class="an-hairline"></div>
             <button type="button" class="an-deeper-trigger" data-testid="an-deeper-btn">
-              <span>Tính sâu hơn</span>
+              <span class="an-deeper-btn-lbl">Tính sâu hơn</span>
               <span class="an-deeper-chev" aria-hidden="true">›</span>
             </button>
+            <div class="an-deeper-chip" data-testid="deeper-chip" hidden>
+              <span class="an-deeper-chip-txt"></span>
+              <button type="button" class="an-deeper-chip-close" data-testid="deeper-chip-close" aria-label="Tắt mũi tên tính sâu" title="Tắt mũi tên tính sâu">✕</button>
+            </div>
           </div>
 
           <!-- Column 2 (right on landscape): Chart Card (Graph + Pentagon + Legend) -->
@@ -257,6 +294,12 @@ export class AnalysisPanel {
     this.verdictEl = this.root.querySelector('[data-testid="an-verdict"]');
     this.qualityEl = this.root.querySelector('[data-testid="an-quality"]');
     this.deeperBtn = this.root.querySelector('[data-testid="an-deeper-btn"]');
+    this.deeperBtnLbl = this.root.querySelector('.an-deeper-btn-lbl');
+    this.deeperChip = this.root.querySelector('[data-testid="deeper-chip"]');
+    this.deeperChipTxt = this.root.querySelector('.an-deeper-chip-txt');
+    this.deeperChipClose = this.root.querySelector('[data-testid="deeper-chip-close"]');
+    this.peekVerdictEl = this.root.querySelector('[data-testid="an-peek-verdict"]');
+    this.peekQualEl = this.root.querySelector('[data-testid="an-peek-qual"]');
     this.chartCard = this.root.querySelector('[data-testid="an-chart-card"]');
     this.graphWrap = this.root.querySelector('[data-testid="an-graph"]');
     this.graphSvg = this.root.querySelector('.an-graph-svg');
@@ -268,10 +311,29 @@ export class AnalysisPanel {
     this.deeperView = new DeeperView({
       hostEl: this.deeperHost,
       ctx: this.ctx,
+      cache: this._deeperCache,
       isPikafishAvailable: () => this._pikafishAvailable,
       getArrowsEnabled: () => this._getAnalysisSettings().arrows,
       getPreset: () => this._getAnalysisSettings().preset,
       getNotation: () => this.notation,
+      getInitialN: () => this._getAnalysisSettings().deeper.n,
+      getStartEval: () => {
+        const p = this._activePosForPly(this.viewPly);
+        return p ? { scoreRed: p.scoreRed, wdlRed: p.wdlRed } : null;
+      },
+      onChangeN: (n) => {
+        this._updateDeeperSettings({ n, show: true });
+        this._syncDeeperChipUi();
+      },
+      onResult: (res, fen) => {
+        this._deeperPersistent = {
+          fen,
+          n: res.n,
+          arrows: this._buildNumberedArrows(fen, res.line),
+        };
+        this._updateDeeperSettings({ n: res.n, show: true });
+        this._syncDeeperChipUi();
+      },
       onBack: () => this._onDeeperBack(),
       onSetArrows: (arrows) => {
         if (this.boardView && typeof this.boardView.setAnalysisArrows === 'function') {
@@ -282,6 +344,14 @@ export class AnalysisPanel {
         this.previewActive = Boolean(fen);
         if (this.onPreviewFen) this.onPreviewFen(fen, arrows);
       },
+    });
+
+    this.deeperChipClose.addEventListener('click', () => {
+      this._cancelPersistentDeeper();
+      this._deeperPersistent = null;
+      this._updateDeeperSettings({ show: false });
+      this._syncDeeperChipUi();
+      this._renderArrows(this.viewPly);
     });
 
     this.backBtn.addEventListener('click', () => {
@@ -336,6 +406,8 @@ export class AnalysisPanel {
 
     this.deeperBtn.addEventListener('click', () => {
       const fen = this._currentFenForPly(this.viewPly);
+      this._updateDeeperSettings({ show: true });
+      this._syncDeeperChipUi();
       this.scrollBody.hidden = true;
       this.root.querySelector('[data-testid="an-header"]').hidden = true;
       this.deeperView.open(fen);
@@ -357,10 +429,142 @@ export class AnalysisPanel {
   _onDeeperBack() {
     this.scrollBody.hidden = false;
     this.root.querySelector('[data-testid="an-header"]').hidden = false;
+    this._syncDeeperChipUi();
     this._renderArrows(this.viewPly);
     if (this.deeperBtn && typeof this.deeperBtn.focus === 'function') {
-      try { this.deeperBtn.focus({ preventScroll: true }); } catch {}
+      try { this.deeperBtn.focus({ preventScroll: true }); } catch { }
     }
+  }
+
+  _buildNumberedArrows(fen, line) {
+    if (!fen || !Array.isArray(line) || line.length === 0) return [];
+    const moverSide = /\s+b(\s|$)/.test(fen) ? 'black' : 'red';
+    const arrows = [];
+    for (let i = 0; i < line.length; i++) {
+      const m = parseIccs(line[i]);
+      if (!m) continue;
+      const side = i % 2 === 0 ? moverSide : moverSide === 'red' ? 'black' : 'red';
+      arrows.push({
+        from: m.from,
+        to: m.to,
+        move: line[i],
+        kind: i === 0 ? 'best' : 'pv',
+        color: side === moverSide ? '#38BDF8' : '#94A3B8',
+        opacity: Math.max(0.5, 0.92 - i * 0.08),
+        badge: String(i + 1),
+      });
+    }
+    return arrows;
+  }
+
+  _syncDeeperChipUi() {
+    if (!this.deeperChip || !this.deeperBtnLbl) return;
+    const { deeper } = this._getAnalysisSettings();
+    if (!deeper.show) {
+      this.deeperBtnLbl.textContent = 'Tính sâu hơn';
+      this.deeperChip.hidden = true;
+      return;
+    }
+    this.deeperBtnLbl.textContent = `Tính sâu hơn · ${deeper.n} nước`;
+    this.deeperChip.hidden = false;
+    if (this._deeperWaiting) {
+      this.deeperChipTxt.textContent = 'Đang chờ máy…';
+    } else if (this._deeperLoading) {
+      this.deeperChipTxt.textContent = `Đang tính ${deeper.n} nước…`;
+    } else {
+      this.deeperChipTxt.textContent = `Đang hiện ${deeper.n} nước trên bàn cờ`;
+    }
+  }
+
+  _cancelPersistentDeeper() {
+    if (this._deeperDebounceTimer) {
+      window.clearTimeout(this._deeperDebounceTimer);
+      this._deeperDebounceTimer = null;
+    }
+    if (this._deeperJobSignal) {
+      this._deeperJobSignal.cancelled = true;
+      this._deeperJobSignal = null;
+    }
+    if (this._deeperJobWorker) {
+      try {
+        this._deeperJobWorker.postMessage({ type: 'stop', id: -1 });
+        this._deeperJobWorker.terminate();
+      } catch {}
+      this._deeperJobWorker = null;
+      leakTracker.trackWorker(-1);
+    }
+    this._deeperLoading = false;
+    this._deeperWaiting = false;
+  }
+
+  _schedulePersistentDeeperArrows(fen) {
+    this._cancelPersistentDeeper();
+    const { deeper, arrows: arrowsOn, preset } = this._getAnalysisSettings();
+    this._syncDeeperChipUi();
+    if (!this.active || !deeper.show || !arrowsOn || !fen || this.deeperView?.visible) return;
+
+    // If cached for exact (fen, n) -> draw immediately with 0 delay!
+    const engineKind = isFakeEngineEnabled() ? 'fake' : this._pikafishAvailable ? 'pikafish' : 'js';
+    const exactHit = this._deeperCache.get(`${fen.trim()}|${preset}|${engineKind}|${deeper.n}`);
+    if (exactHit && Array.isArray(exactHit.line)) {
+      this._deeperPersistent = {
+        fen,
+        n: deeper.n,
+        arrows: this._buildNumberedArrows(fen, exactHit.line),
+      };
+      this._renderArrows(this.viewPly);
+      return;
+    }
+
+    // D10: Never run concurrently with whole-game analysis -> wait cleanly
+    if (this.running) {
+      this._deeperWaiting = true;
+      this._syncDeeperChipUi();
+      return;
+    }
+
+    this._deeperLoading = true;
+    this._syncDeeperChipUi();
+    this._deeperDebounceTimer = window.setTimeout(async () => {
+      this._deeperDebounceTimer = null;
+      if (this.disposed || !this.active || this.deeperView?.visible) return;
+      if (this.running) {
+        this._deeperLoading = false;
+        this._deeperWaiting = true;
+        this._syncDeeperChipUi();
+        return;
+      }
+      const signal = { cancelled: false };
+      this._deeperJobSignal = signal;
+      const engine = isFakeEngineEnabled()
+        ? createFakeEngineAdapter()
+        : this.deeperView._makeEngineAdapter(signal);
+      try {
+        const res = await deeperLook({
+          fen,
+          n: deeper.n,
+          engine,
+          preset,
+          engineKind,
+          signal,
+          cache: this._deeperCache,
+        });
+        if (signal.cancelled || this.disposed || !this.active) return;
+        this._deeperLoading = false;
+        if (res && this._currentFenForPly(this.viewPly) === fen) {
+          this._deeperPersistent = {
+            fen,
+            n: deeper.n,
+            arrows: this._buildNumberedArrows(fen, res.line),
+          };
+          this._syncDeeperChipUi();
+          this._renderArrows(this.viewPly);
+        }
+      } catch {
+        this._deeperLoading = false;
+        this._syncDeeperChipUi();
+      }
+    }, 250);
   }
 
   _showError(msg, allowRetry = true) {
@@ -412,7 +616,7 @@ export class AnalysisPanel {
         return;
       }
       this._scrubbing = true;
-      try { this.graphSvg.setPointerCapture(ev.pointerId); } catch {}
+      try { this.graphSvg.setPointerCapture(ev.pointerId); } catch { }
       this.onSelectPly(plyFromX(ev.clientX), { isScrub: true });
     });
     this.graphSvg.addEventListener('pointermove', (ev) => {
@@ -425,7 +629,7 @@ export class AnalysisPanel {
           if (this.graphSvg.hasPointerCapture(ev.pointerId)) {
             this.graphSvg.releasePointerCapture(ev.pointerId);
           }
-        } catch {}
+        } catch { }
       }
       this._scrubbing = false;
     };
@@ -489,6 +693,7 @@ export class AnalysisPanel {
   setActive(active) {
     this.active = Boolean(active);
     if (!this.active) {
+      this._cancelPersistentDeeper();
       this.deeperView.close();
       this.scrollBody.hidden = false;
       this.root.querySelector('[data-testid="an-header"]').hidden = false;
@@ -500,6 +705,7 @@ export class AnalysisPanel {
       return;
     }
     this._syncFromBoardState();
+    this._syncDeeperChipUi();
     if (this.evalBar) this.evalBar.setVisible(true);
     if (this.isLiveLocal) {
       this.refreshLiveLocalState();
@@ -559,7 +765,7 @@ export class AnalysisPanel {
     const cancel = () => {
       cancelled = true;
       if (worker) {
-        try { worker.terminate(); } catch {}
+        try { worker.terminate(); } catch { }
         worker = null;
       }
       if (this._pikafishAvailable && typeof fetch === 'function') {
@@ -567,7 +773,7 @@ export class AnalysisPanel {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: reqId }),
-        }).catch(() => {});
+        }).catch(() => { });
       }
     };
 
@@ -615,7 +821,7 @@ export class AnalysisPanel {
         worker.onmessage = (ev) => {
           const d = ev.data;
           if (!d || d.type !== 'analyze_result') return;
-          try { worker.terminate(); } catch {}
+          try { worker.terminate(); } catch { }
           worker = null;
           if (cancelled) return resolve(null);
           const isMate0 = !d.move && typeof d.score === 'number' && d.score <= -29000;
@@ -634,7 +840,7 @@ export class AnalysisPanel {
           });
         };
         worker.onerror = (err) => {
-          try { worker?.terminate(); } catch {}
+          try { worker?.terminate(); } catch { }
           worker = null;
           reject(err);
         };
@@ -757,20 +963,19 @@ export class AnalysisPanel {
             Động cơ: <strong>${engInfo.available ? engInfo.name : 'Nội bộ (JS)'}</strong>
             ${engInfo.available ? '(WDL + MultiPV 2)' : '(chạy trực tiếp trên trình duyệt)'}
           </p>
-          ${
-            !engInfo.available && isTouch
-              ? '<p class="set-hint" data-testid="an-battery-hint" style="color:#facc15">Trên thiết bị cảm ứng, phân tích bằng JS có thể tốn pin — khuyên dùng mức Nhanh.</p>'
-              : ''
-          }
+          ${!engInfo.available && isTouch
+        ? '<p class="set-hint" data-testid="an-battery-hint" style="color:#facc15">Trên thiết bị cảm ứng, phân tích bằng JS có thể tốn pin — khuyên dùng mức Nhanh.</p>'
+        : ''
+      }
           <div class="set-field" style="margin-top:10px">
             <label>Mức phân tích</label>
             <div class="set-seg-3 an-preset-row">
               ${presetsMeta
-                .map((p) => {
-                  const sel = p.id === selectedPreset;
-                  return `<button type="button" class="mini-seg-btn an-preset-btn${sel ? ' is-selected' : ''}" data-preset="${p.id}" aria-pressed="${sel}">${sel ? '✓ ' : ''}${p.label}</button>`;
-                })
-                .join('')}
+        .map((p) => {
+          const sel = p.id === selectedPreset;
+          return `<button type="button" class="mini-seg-btn an-preset-btn${sel ? ' is-selected' : ''}" data-preset="${p.id}" aria-pressed="${sel}">${sel ? '✓ ' : ''}${p.label}</button>`;
+        })
+        .join('')}
             </div>
           </div>
           <p class="set-hint an-preset-desc" style="margin-top:6px"></p>
@@ -897,6 +1102,10 @@ export class AnalysisPanel {
         this.running = null;
         this.progressWrap.hidden = true;
         this.applyResult(finalRes, { persist: true });
+        if (this._deeperWaiting) {
+          this._deeperWaiting = false;
+          this._schedulePersistentDeeperArrows(this._currentFenForPly(this.viewPly));
+        }
       },
       onError: (err, partialSnap) => {
         if (this.disposed || this.running?.id !== handle.id) return;
@@ -909,7 +1118,7 @@ export class AnalysisPanel {
       },
     });
     this.running = handle;
-    handle.promise.catch(() => {});
+    handle.promise.catch(() => { });
     return handle;
   }
 
@@ -965,8 +1174,18 @@ export class AnalysisPanel {
       this.focusedMistakePly = null;
     }
     this._syncStepper();
+    const curFen = this._currentFenForPly(ply);
     if (this.deeperView.visible) {
-      this.deeperView.setPosition(this._currentFenForPly(ply));
+      this.deeperView.setPosition(curFen);
+    } else if (this._getAnalysisSettings().deeper.show) {
+      // D2/D6: Immediately clear stale arrows if FEN changed, then schedule recompute
+      if (this._deeperPersistent && this._deeperPersistent.fen !== curFen) {
+        this._deeperPersistent = null;
+        if (this.boardView && typeof this.boardView.setAnalysisArrows === 'function') {
+          this.boardView.setAnalysisArrows([]);
+        }
+      }
+      this._schedulePersistentDeeperArrows(curFen);
     }
     const pos = this._activePosForPly(ply);
     if (pos && this.evalBar) {
@@ -1015,6 +1234,9 @@ export class AnalysisPanel {
         <span class="an-pct-black">Đen ${vv.blackPct} %</span>
       </div>
     `;
+    if (this.peekVerdictEl) {
+      this.peekVerdictEl.textContent = `Đỏ ${vv.redPct} % · Đen ${vv.blackPct} %`;
+    }
   }
 
   _renderQuality(ply) {
@@ -1058,11 +1280,11 @@ export class AnalysisPanel {
     const bestFmt =
       isErr && ann.bestMove && ann.bestMove !== ann.move
         ? formatMoveWithParen({
-            position: beforeFen,
-            move: ann.bestMove,
-            variant: this.variant,
-            setting: this.notation,
-          })
+          position: beforeFen,
+          move: ann.bestMove,
+          variant: this.variant,
+          setting: this.notation,
+        })
         : null;
 
     const dropHtml = isErr && dropRounded > 0 ? `<span class="an-quality-drop">-${dropRounded} %</span>` : '';
@@ -1115,18 +1337,30 @@ export class AnalysisPanel {
     const redArea = `${firstX},${H} ${linePts} ${lastX},${H}`;
     const blackArea = `${firstX},0 ${linePts} ${lastX},0`;
 
-    const markers = (this.result.moveAnnotations || [])
-      .filter((a) => a.cls === 'brilliant' || a.cls === 'mistake' || a.cls === 'blunder' || a.cls === 'missed_mate')
+    // P4: Dots ONLY for brilliant (teal) and blunder/missed_mate (red), max 12 clustered; mistakes as 2px baseline ticks
+    const dotCandidates = (this.result.moveAnnotations || []).filter(
+      (a) => a.cls === 'brilliant' || a.cls === 'blunder' || a.cls === 'missed_mate'
+    );
+    const selectedDots =
+      dotCandidates.length <= 12
+        ? dotCandidates
+        : [...dotCandidates].sort((a, b) => (b.winDrop || 0) - (a.winDrop || 0)).slice(0, 12);
+
+    const markers = selectedDots
       .map((a) => {
         const pt = pts.find((p) => p.ply === a.ply);
         if (!pt) return '';
-        const color =
-          a.cls === 'brilliant'
-            ? 'var(--an-genius, #2DD4BF)'
-            : a.cls === 'mistake'
-              ? 'var(--an-mistake, #FB923C)'
-              : 'var(--an-blunder, #F87171)';
-        return `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3.8" fill="${color}" data-mistake-ply="${a.ply}" style="cursor:pointer"/>`;
+        const color = a.cls === 'brilliant' ? 'var(--an-genius, #2DD4BF)' : 'var(--an-blunder, #F87171)';
+        return `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3.2" fill="${color}" data-mistake-ply="${a.ply}" style="cursor:pointer"/>`;
+      })
+      .join('');
+
+    const mistakeTicks = (this.result.moveAnnotations || [])
+      .filter((a) => a.cls === 'mistake')
+      .map((a) => {
+        const pt = pts.find((p) => p.ply === a.ply);
+        if (!pt) return '';
+        return `<line x1="${pt.x.toFixed(1)}" y1="${H - 4}" x2="${pt.x.toFixed(1)}" y2="${H}" stroke="var(--an-mistake, #FB923C)" stroke-width="2"/>`;
       })
       .join('');
 
@@ -1135,19 +1369,29 @@ export class AnalysisPanel {
       <polygon points="${redArea}" fill="rgba(224,90,79,0.48)"/>
       <line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}" stroke="rgba(255,255,255,0.22)" stroke-dasharray="3 3" stroke-width="1"/>
       <polyline points="${linePts}" fill="none" stroke="#F4E2B8" stroke-width="1.5"/>
+      ${mistakeTicks}
       ${markers}
       <line class="an-graph-cursor" x1="0" y1="0" x2="0" y2="${H}" stroke="#D9A441" stroke-width="1.8"/>
+      <circle class="an-graph-cursor-dot" cx="0" cy="${H / 2}" r="3.2" fill="#D9A441"/>
     `;
     this._renderGraphCursor();
   }
 
   _renderGraphCursor() {
     const cur = this.graphSvg?.querySelector('.an-graph-cursor');
+    const dot = this.graphSvg?.querySelector('.an-graph-cursor-dot');
     if (!cur) return;
     const total = Math.max(1, this.moves.length);
     const x = ((Math.max(0, Math.min(total, this.viewPly)) / total) * 300).toFixed(1);
     cur.setAttribute('x1', x);
     cur.setAttribute('x2', x);
+    if (dot) {
+      const pos = this._activePosForPly(this.viewPly);
+      const wp = pos ? winPercent(pos.scoreRed, pos.wdlRed) : 50;
+      const y = (4 + (1 - wp / 100) * 40).toFixed(1);
+      dot.setAttribute('cx', x);
+      dot.setAttribute('cy', y);
+    }
   }
 
   _renderPentagonAndLegend() {
@@ -1208,11 +1452,25 @@ export class AnalysisPanel {
   _renderArrows(ply) {
     if (!this.boardView || typeof this.boardView.setAnalysisArrows !== 'function') return;
     if (this.deeperView?.visible) return; // DeeperView manages arrows when open
-    const arrowsOn = this._getAnalysisSettings().arrows;
+    const { arrows: arrowsOn, deeper } = this._getAnalysisSettings();
     if (!arrowsOn || !this.active) {
       this.boardView.setAnalysisArrows([]);
       return;
     }
+
+    // C1/D1/D9: Persistent deeper arrows (drawn ONLY if positionKey matches displayed FEN)
+    const curFen = this._currentFenForPly(ply);
+    if (deeper.show && this._deeperPersistent && this._deeperPersistent.fen === curFen && this._deeperPersistent.arrows.length > 0) {
+      const combined = [...this._deeperPersistent.arrows];
+      if (this.result && this.focusedMistakePly === ply + 1) {
+        const data = selectAnalysisPositionData(this.result, ply, this.focusedMistakePly);
+        const playedArrow = data?.arrows?.find((a) => a.kind === 'played');
+        if (playedArrow) combined.push(playedArrow);
+      }
+      this.boardView.setAnalysisArrows(combined);
+      return;
+    }
+
     if (this.result) {
       const data = selectAnalysisPositionData(this.result, ply, this.focusedMistakePly);
       if (data) {
@@ -1239,6 +1497,7 @@ export class AnalysisPanel {
 
   dispose() {
     this.disposed = true;
+    this._cancelPersistentDeeper();
     window.removeEventListener('keydown', this._onDocKeyDown, true);
     if (this._unsubSettings) this._unsubSettings();
     this.deeperView?.dispose();

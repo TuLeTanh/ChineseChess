@@ -81,6 +81,10 @@ export function createDefaultSettings() {
     analysis: {
       preset: 'chuan', // 'nhanh' | 'chuan' | 'sau'
       arrows: true,
+      deeper: {
+        n: 1, // 1..5
+        show: false,
+      },
     },
     online: {
       serverUrl: '',
@@ -168,6 +172,13 @@ export function normalizeSettings(raw) {
     analysis: {
       preset: ['nhanh', 'chuan', 'sau'].includes(raw.analysis?.preset) ? raw.analysis.preset : 'chuan',
       arrows: typeof raw.analysis?.arrows === 'boolean' ? raw.analysis.arrows : true,
+      deeper: {
+        n:
+          typeof raw.analysis?.deeper?.n === 'number' && Number.isFinite(raw.analysis.deeper.n)
+            ? Math.max(1, Math.min(5, Math.round(raw.analysis.deeper.n)))
+            : 1,
+        show: typeof raw.analysis?.deeper?.show === 'boolean' ? raw.analysis.deeper.show : false,
+      },
     },
     online: {
       serverUrl: isValidServerUrl(raw.online?.serverUrl) ? String(raw.online.serverUrl).trim() : '',

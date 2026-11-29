@@ -6,7 +6,12 @@
  */
 import { Board } from '../model/board.js';
 import { XiangqiRules } from '../rules.js';
-import { deeperLook, createDeeperLookCache } from '../analysis/deeperLook.js';
+import {
+  deeperLook,
+  createDeeperLookCache,
+  isFakeEngineEnabled,
+  createFakeEngineAdapter,
+} from '../analysis/deeperLook.js';
 import { verdictView } from '../analysis/math.js';
 import { formatLine } from './moveText.js';
 import { leakTracker } from '../app/router.js';
@@ -45,11 +50,15 @@ export class DeeperView {
     this.getArrowsEnabled = opts.getArrowsEnabled || (() => true);
     this.getPreset = opts.getPreset || (() => 'chuan');
     this.getNotation = opts.getNotation || (() => 'traditional');
+    this.getInitialN = opts.getInitialN || (() => 1);
+    this.getStartEval = opts.getStartEval || (() => null);
+    this.onChangeN = opts.onChangeN || (() => {});
+    this.onResult = opts.onResult || (() => {});
     this.onBack = opts.onBack || (() => {});
     this.onSetArrows = opts.onSetArrows || (() => {});
     this.onPreviewFen = opts.onPreviewFen || (() => {});
 
-    this.cache = createDeeperLookCache(120);
+    this.cache = opts.cache || createDeeperLookCache(120);
     this.visible = false;
     this.disposed = false;
     this.selectedN = 1;
@@ -116,9 +125,9 @@ export class DeeperView {
       btn.addEventListener('click', () => {
         if (btn.disabled) return;
         const n = Number(btn.dataset.deeperN) || 1;
-        if (n === this.selectedN && this.lastResult && this.lastResult.n === n) return;
         this.selectedN = n;
         this._syncPills();
+        this.onChangeN(n);
         this.stopPlayback();
         if (this.currentFen) this._runForCurrent();
       });
@@ -138,7 +147,7 @@ export class DeeperView {
   open(fen) {
     this.visible = true;
     this.el.hidden = false;
-    this.selectedN = 1;
+    this.selectedN = Math.max(1, Math.min(5, Number(this.getInitialN()) || 1));
     this._syncPills(false);
     this.setPosition(fen, { immediate: true });
   }
@@ -224,6 +233,9 @@ export class DeeperView {
   }
 
   _makeEngineAdapter(signal) {
+    if (isFakeEngineEnabled()) {
+      return createFakeEngineAdapter();
+    }
     const usePikafish = this.isPikafishAvailable() && typeof fetch === 'function';
     if (usePikafish) {
       return async ({ fen, movetimeMs }) => {
@@ -313,8 +325,9 @@ export class DeeperView {
     this.errorEl.hidden = true;
     this.loadingEl.hidden = false;
 
-    const engineKind = this.isPikafishAvailable() ? 'pikafish' : 'js';
+    const engineKind = isFakeEngineEnabled() ? 'fake' : this.isPikafishAvailable() ? 'pikafish' : 'js';
     const engine = this._makeEngineAdapter(signal);
+    const startEval = this.getStartEval();
 
     try {
       const res = await deeperLook({
@@ -325,6 +338,8 @@ export class DeeperView {
         engineKind,
         signal,
         cache: this.cache,
+        startScoreRed: startEval?.scoreRed || null,
+        startWdlRed: startEval?.wdlRed || null,
       });
       if (this._activeWorker) {
         try { this._activeWorker.terminate(); } catch {}
@@ -336,6 +351,7 @@ export class DeeperView {
       this.lastResult = res;
       this._renderResult(res);
       this._applyBoardArrows(res);
+      this.onResult(res, fen);
     } catch (err) {
       if (this._activeWorker) {
         try { this._activeWorker.terminate(); } catch {}
@@ -373,15 +389,25 @@ export class DeeperView {
     this.onSetArrows(arrows);
   }
 
-  _renderTrajectorySvg(winPcts) {
+  _renderTrajectorySvg(winPcts, actualN) {
     const W = 260;
-    const H = 56;
-    const padX = 16;
-    const padY = 8;
+    const H = 64;
+    const padX = 14;
+    const padTop = 10;
+    const padBot = 18;
+    const plotH = H - padTop - padBot;
     const count = Math.max(2, winPcts.length);
+    const minWp = Math.min(...winPcts);
+    const maxWp = Math.max(...winPcts);
+    // P2: Auto-zoom Y-range to [min-8, max+8] clamped to 0..100
+    const yMin = Math.max(0, Math.floor(minWp - 8));
+    const yMax = Math.min(100, Math.ceil(maxWp + 8));
+    const span = Math.max(10, yMax - yMin);
+    const mapY = (wp) => padTop + (1 - Math.max(0, Math.min(1, (wp - yMin) / span))) * plotH;
+
     const pts = winPcts.map((wp, i) => {
       const x = padX + (i / (count - 1)) * (W - padX * 2);
-      const y = padY + (1 - Math.max(0, Math.min(100, wp)) / 100) * (H - padY * 2);
+      const y = mapY(wp);
       return { x, y, wp: Math.round(wp) };
     });
     const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
@@ -393,13 +419,17 @@ export class DeeperView {
       .join('');
     const first = pts[0];
     const last = pts[pts.length - 1];
+    const midLineHtml =
+      yMin <= 50 && yMax >= 50
+        ? `<line x1="${padX}" y1="${mapY(50).toFixed(1)}" x2="${W - padX}" y2="${mapY(50).toFixed(1)}" stroke="rgba(255,255,255,0.24)" stroke-dasharray="3 3" stroke-width="1"/>`
+        : '';
     return `
-      <svg class="an-deeper-traj" viewBox="0 0 ${W} ${H}" aria-label="Quỹ đạo tỉ lệ thắng qua ${winPcts.length - 1} nước">
-        <line x1="${padX}" y1="${(H / 2).toFixed(1)}" x2="${W - padX}" y2="${(H / 2).toFixed(1)}" stroke="rgba(255,255,255,0.2)" stroke-dasharray="3 3" stroke-width="1"/>
+      <svg class="an-deeper-traj" viewBox="0 0 ${W} ${H}" data-y-range="${yMin}..${yMax}" aria-label="Quỹ đạo tỉ lệ thắng qua ${actualN} nước">
+        ${midLineHtml}
         <polyline points="${poly}" fill="none" stroke="var(--accent-gold, #D9A441)" stroke-width="2" stroke-linejoin="round"/>
         ${dots}
-        <text x="${first.x.toFixed(1)}" y="${H - 1}" text-anchor="start" fill="var(--text-muted, #9C8A74)" font-size="9.5">Hiện tại ${first.wp}%</text>
-        <text x="${last.x.toFixed(1)}" y="${H - 1}" text-anchor="end" fill="var(--text-primary, #EADBC4)" font-size="9.5" font-weight="600">${last.wp}%</text>
+        <text x="${padX}" y="${H - 2}" text-anchor="start" fill="var(--text-muted, #9C8A74)" font-size="11">Hiện tại ${first.wp} %</text>
+        <text x="${W - padX}" y="${H - 2}" text-anchor="end" fill="var(--text-primary, #EADBC4)" font-size="11" font-weight="600">${last.wp} %</text>
       </svg>
     `;
   }
@@ -427,16 +457,16 @@ export class DeeperView {
         : formatLine(this.currentFen, res.line, { variant: 'xiangqi', style: 'short' });
     const lineJoined = moveTexts.join(' › ');
 
+    // P1: Show "Sau N nước" ONCE (no duplication)
     this.resultEl.innerHTML = `
       <div class="an-deeper-res-head">
-        <span class="an-deeper-res-k">Sau ${actualN} nước</span>
+        <span class="an-deeper-summary-txt">Sau ${actualN} nước: Đỏ ưu ${vv.redPct} % · Đen ưu ${vv.blackPct} %</span>
         <span class="an-deeper-res-score">${vv.scoreText}</span>
       </div>
-      <div class="an-deeper-summary-txt">Sau ${actualN} nước: Đỏ ưu ${vv.redPct} % · Đen ưu ${vv.blackPct} %</div>
       <div class="an-winprob-bar" role="img" aria-label="Đỏ ${vv.redPct}%, Đen ${vv.blackPct}%">
         <div class="an-winprob-red" style="width:${vv.redPct}%"></div>
       </div>
-      ${this._renderTrajectorySvg(res.winPcts)}
+      ${this._renderTrajectorySvg(res.winPcts, actualN)}
       <div class="an-deeper-line" data-testid="an-deeper-line" title="${lineJoined}">${lineJoined}</div>
       <button type="button" class="pill-btn pill-btn-gold an-deeper-play" data-testid="an-deeper-play">
         ${this._playing ? '■ Dừng' : '▶ Xem trên bàn cờ'}

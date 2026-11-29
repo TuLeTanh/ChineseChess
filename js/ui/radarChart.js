@@ -75,10 +75,10 @@ export class RadarChart {
     }
 
     const W = 280;
-    const H = 200;
+    const H = 216;
     const cx = 140;
-    const cy = 104;
-    const R = 64;
+    const cy = 112;
+    const R = 74;
     const maxVal = Math.max(20, data.axisMax || 20);
 
     // 4 concentric pentagon rings

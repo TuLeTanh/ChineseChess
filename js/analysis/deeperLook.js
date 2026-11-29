@@ -11,6 +11,57 @@ import { normalizeToRed, wdlToRed, winPercent } from './math.js';
 const FILES = 'abcdefghi';
 const rules = new XiangqiRules();
 
+/**
+ * Test-only fake engine gate: strictly unreachable unless `?test` is in the URL query.
+ */
+export function isFakeEngineEnabled(opts = null) {
+  const search =
+    opts && typeof opts.search === 'string'
+      ? opts.search
+      : typeof window !== 'undefined' && window.location
+        ? window.location.search
+        : '';
+  const hasTestParam = /(?:^\?|&)test(?:=|&|$)/.test(search);
+  if (!hasTestParam) return false;
+  if (opts && typeof opts.fakeFlag === 'boolean') return opts.fakeFlag;
+  const hasFakeParam = /(?:^\?|&)fakeEngine=1(?:&|$)/.test(search);
+  const winFlag = typeof window !== 'undefined' && Boolean(window.__fakeEngine);
+  return hasFakeParam || winFlag;
+}
+
+/**
+ * Deterministic test-only fake engine adapter derived from a seeded hash of the FEN.
+ * Zero network, zero worker, always returns legal moves.
+ */
+export function createFakeEngineAdapter() {
+  return async ({ fen }) => {
+    const board = Board.fromFen(fen);
+    const side = board.sideToMove;
+    const legal = [];
+    for (let y = 0; y < 10; y++) {
+      for (let x = 0; x < 9; x++) {
+        const p = board.at({ x, y });
+        if (!p || p.side !== side) continue;
+        for (const to of rules.legalMoves(board, { x, y })) {
+          legal.push(`${FILES[x]}${9 - y}${FILES[to.x]}${9 - to.y}`);
+        }
+      }
+    }
+    if (legal.length === 0) {
+      return { bestmove: null, score: { mate: 0 }, wdl: null, pv: [] };
+    }
+    let h = 2166136261;
+    for (let i = 0; i < fen.length; i++) {
+      h ^= fen.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    const idx = (h >>> 0) % legal.length;
+    const bestmove = legal[idx];
+    const cp = (((h >>> 8) % 160) - 80); // deterministic [-80, +79] cp
+    return { bestmove, score: { cp }, wdl: null, pv: [bestmove] };
+  };
+}
+
 function parseIccs(str) {
   if (!str || typeof str !== 'string' || str.length !== 4) return null;
   const fx = FILES.indexOf(str[0]);
@@ -97,6 +148,8 @@ export async function deeperLook(opts) {
     engineKind = 'js',
     signal = null,
     cache = null,
+    startScoreRed = null,
+    startWdlRed = null,
   } = opts || {};
 
   if (signal?.cancelled) return null;
@@ -148,7 +201,7 @@ export async function deeperLook(opts) {
       return res;
     }
   } else {
-    // Evaluate starting position (index 0)
+    // Evaluate starting position (index 0); reuse startScoreRed when provided (D10 consistency)
     if (signal?.cancelled) return null;
     const r0 = await engine({
       fen: board.toFen(),
@@ -158,8 +211,8 @@ export async function deeperLook(opts) {
       signal,
     });
     if (signal?.cancelled) return null;
-    const s0 = normalizeToRed(r0?.score || { cp: 0 }, board.sideToMove);
-    const w0 = wdlToRed(r0?.wdl, board.sideToMove);
+    const s0 = startScoreRed || normalizeToRed(r0?.score || { cp: 0 }, board.sideToMove);
+    const w0 = startScoreRed ? (startWdlRed || null) : wdlToRed(r0?.wdl, board.sideToMove);
     scores.push(s0);
     winPcts.push(winPercent(s0, w0));
     pendingPv = Array.isArray(r0?.pv) && r0.pv.length > 0 ? [...r0.pv] : r0?.bestmove ? [r0.bestmove] : [];
